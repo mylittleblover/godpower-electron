@@ -5931,7 +5931,7 @@ summary:focus-visible {
       var(--animal-border-color-light)
     );
   border-radius: 14px;
-  padding: 4px 12px 5px;
+  padding: 4px 14px 5px;
   color: var(--animal-text-color);
   box-shadow: inset 0 -2px 0
     color-mix(
@@ -11826,8 +11826,8 @@ body.items-disabled .item-slots {
   justify-content: center;
   gap: 6px;
   overflow: visible;
-  min-width: 68px;
-  padding: 4px 12px 5px;
+  min-width: 72px;
+  padding: 4px 14px 5px;
   border: 2px solid
     color-mix(
       in srgb,
@@ -11879,25 +11879,6 @@ body.items-disabled .item-slots {
       var(--animal-motion-ease, cubic-bezier(0.4, 0, 0.2, 1));
 }
 
-.row-score::before {
-  content: "";
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(
-    --score-capsule-bg,
-    var(--group-color, var(--animal-primary-color, #19c8b9))
-  );
-  border: 1.5px solid rgba(255, 253, 247, 0.9);
-  box-shadow: 0 0 0 1px
-    color-mix(
-      in srgb,
-      var(--score-capsule-bg, var(--group-color, #c4b89e)) 45%,
-      transparent
-    );
-  flex-shrink: 0;
-}
-
 .row-score[data-negative="true"] {
   background: linear-gradient(
     180deg,
@@ -11911,10 +11892,6 @@ body.items-disabled .item-slots {
   );
   color: var(--animal-error-color-active, #c94444);
   box-shadow: inset 0 -2px 0 rgba(224, 90, 90, 0.2);
-}
-
-.row-score[data-negative="true"]::before {
-  background: var(--animal-error-color, #e05a5a);
 }
 
 .row-score.editable:hover {
@@ -21670,7 +21647,9 @@ body.items-disabled .group-row-card {
   font-size: 24px;
   font-weight: 900;
   max-width: 96px;
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 .battle-card .more-btn {
   width: 29px;
