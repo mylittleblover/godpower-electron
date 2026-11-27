@@ -30,13 +30,16 @@ const arities = Object.freeze({
   loadPreferences: 0,
   savePreferences: 2,
 });
-function dispatch(vault, action, args) {
+const ownedActions = new Set(["importPreview", "commit", "savePreferences"]);
+function dispatch(vault, action, args, { owned = false } = {}) {
   if (
     !Object.hasOwn(arities, action) ||
     !Array.isArray(args) ||
     args.length !== arities[action]
   )
     return Promise.resolve({ ok: false, code: "INVALID_SAVE_ACTION" });
+  if (owned && ownedActions.has(action))
+    return vault[action](...args, { owned: true });
   return vault[action](...args);
 }
 module.exports = { loadSaveSchema, dispatch };

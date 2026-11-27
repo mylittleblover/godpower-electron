@@ -9,7 +9,10 @@ const {
   nativeImage,
 } = require("electron");
 const { Windows } = require("./desktop/windows.cjs");
-const { verifyHtml, installProtocol } = require("./desktop/protocol.cjs");
+const {
+  verifyHtmlWithBuffer,
+  installProtocol,
+} = require("./desktop/protocol.cjs");
 protocol.registerSchemesAsPrivileged([
   {
     scheme: "classroom",
@@ -28,8 +31,10 @@ else {
   app
     .whenReady()
     .then(async () => {
-      const verifiedBuild = verifyHtml(__dirname);
-      installProtocol(protocol, __dirname);
+      let verified = verifyHtmlWithBuffer(__dirname);
+      const verifiedBuild = verified.info;
+      installProtocol(protocol, __dirname, { initialHtml: verified.html });
+      verified = null;
       session.defaultSession.setPermissionRequestHandler(
         (_wc, _permission, callback) => callback(false),
       );
@@ -88,17 +93,27 @@ else {
         !!process.env.DISPLAY ||
         !!process.env.WAYLAND_DISPLAY;
       if (traySupported) {
-        const trayImage = nativeImage.createFromPath(
-          require("node:path").join(__dirname, "build/icon.ico"),
-        );
+        const path = require("node:path");
+        const { branding } = require("./desktop/theme.cjs");
+        const trayIcons = new Map();
+        const getTrayIcon = (relPath) => {
+          let img = trayIcons.get(relPath);
+          if (!img) {
+            img = nativeImage.createFromPath(path.join(__dirname, relPath));
+            if (!img.isEmpty()) trayIcons.set(relPath, img);
+          }
+          return img;
+        };
+        const initialBrand = branding(windows.broker.snapshot?.theme);
+        const initialIcon = getTrayIcon(initialBrand.icon);
         tray = new Tray(
-          trayImage.isEmpty()
+          initialIcon.isEmpty()
             ? nativeImage.createFromDataURL(
                 "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
               )
-            : trayImage,
+            : initialIcon,
         );
-        tray.setToolTip("上帝的力量 · 课堂后台运行");
+        tray.setToolTip(`${initialBrand.title} · 课堂后台运行`);
         tray.setContextMenu(
           Menu.buildFromTemplate([
             { label: "显示主窗口", click: () => windows.showMain() },
@@ -109,11 +124,10 @@ else {
         );
         tray.on("double-click", () => windows.showMain());
         windows.onThemeChange = (brand) => {
-          const icon = nativeImage.createFromPath(require("node:path").join(__dirname, brand.icon));
+          const icon = getTrayIcon(brand.icon);
           if (!icon.isEmpty()) tray.setImage(icon);
           tray.setToolTip(`${brand.title} · 课堂后台运行`);
         };
-        windows.onThemeChange(require("./desktop/theme.cjs").branding(windows.broker.snapshot?.theme));
       }
       app.on("activate", () => windows.showMain());
       if (!app.isPackaged) {

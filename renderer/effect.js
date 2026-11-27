@@ -4,27 +4,42 @@ const api = window.godpowerDesktop,
 let id = null,
   exitTimer = null,
   finishTimer = null,
-  leaving = false;
+  leaving = false,
+  particlesReady = false;
+function setTitle(next) {
+  if (document.title !== next) document.title = next;
+}
+function ensureParticles() {
+  if (particlesReady) return;
+  const container = document.getElementById("particles");
+  if (!container) return;
+  particlesReady = true;
+  const target =
+    typeof document.createDocumentFragment === "function"
+      ? document.createDocumentFragment()
+      : container;
+  for (let n = 0; n < 12; n++) {
+    const dot = document.createElement("i");
+    dot.style.setProperty("--i", n);
+    target.append(dot);
+  }
+  if (target !== container) container.append(target);
+}
 function exit() {
   if (!id || leaving) return;
   leaving = true;
   clearTimeout(exitTimer);
+  api.interactive?.(id, false, null);
   stage.classList.add("leaving");
   finishTimer = setTimeout(() => api.finish(id), 680);
 }
-for (let n = 0; n < 12; n++) {
-  const dot = document.createElement("i");
-  dot.style.setProperty("--i", n);
-  document.getElementById("particles").append(dot);
-}
 /* Item cinematics reuse the picker reveal surface: attacker on the left,
    defender on the right, one target per beat. The data is already sanitized. */
-let itemTimer = null;
 function reportSkipRegion() {
   const button = document.getElementById("skip");
-  if (!id || button.hidden) return;
+  if (!id || leaving || button.hidden) return;
   const r = button.getBoundingClientRect();
-  api.interactive(id, false, {
+  api.interactive?.(id, false, {
     left: r.left,
     top: r.top,
     width: r.width,
@@ -40,7 +55,7 @@ function presentItem(payload) {
   const item = payload.item,
     marx = applyTheme(payload.theme === "marx");
   stage.dataset.mode = "item";
-  document.title = `${marx ? "马克思的力量" : "上帝的力量"} · 道具特效`;
+  setTitle(`${marx ? "马克思的力量" : "上帝的力量"} · 道具特效`);
   document.getElementById("mode").textContent = "ITEM CINEMATIC · 道具结算";
   document.getElementById("group").textContent = "发动方";
   const casterAvatar = document.getElementById("avatar");
@@ -95,6 +110,7 @@ function presentItem(payload) {
       .join("")}</ul>`;
   stage.style.setProperty("--group", marx ? "#d6ad58" : "#71dbc1");
   stage.style.setProperty("--target-count", total);
+  ensureParticles();
   stage.classList.add("active", payload.effects.style);
   exitTimer = setTimeout(exit, payload.effects.duration);
 }
@@ -136,7 +152,7 @@ api.onReveal((payload) => {
   const r = payload.result;
   const marx = applyTheme(payload.theme === "marx");
   stage.dataset.mode = r.mode;
-  document.title = `${marx ? "马克思的力量" : "上帝的力量"} · 全屏揭晓`;
+  setTitle(`${marx ? "马克思的力量" : "上帝的力量"} · 全屏揭晓`);
   document.getElementById("name").textContent = r.name;
   document.getElementById("group").textContent = r.groupName;
   const personal = r.mode === "individual" || r.mode === "two_tier";
@@ -183,16 +199,17 @@ api.onReveal((payload) => {
     "--group",
     marx && r.mode !== "score" ? "#d6ad58" : r.color,
   );
+  ensureParticles();
   stage.classList.add("active", payload.effects.style);
   exitTimer = setTimeout(exit, payload.effects.duration);
   reportSkipRegion();
 });
 const skip = document.getElementById("skip");
 skip.addEventListener("mouseenter", () => {
-  if (id) api.interactive(id, true);
+  if (id && !leaving) api.interactive?.(id, true);
 });
 skip.addEventListener("mouseleave", () => {
-  if (id) api.interactive(id, false);
+  if (id && !leaving) api.interactive?.(id, false);
 });
 skip.addEventListener("click", exit);
 window.addEventListener("keydown", (e) => {

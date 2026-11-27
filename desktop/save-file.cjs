@@ -20,6 +20,30 @@ function normalizeTarget(file) {
   return resolved;
 }
 
+function parseReadBytes(bytes) {
+  if (bytes.length > MAX_BYTES)
+    return { ok: false, error: "存档文件过大，已拒绝读取" };
+  if (!isUtf8(bytes))
+    return { ok: false, error: "原文件包含无效UTF-8字节，未转换或覆盖" };
+  try {
+    const data = JSON.parse(bytes.toString("utf8"));
+    if (!data || typeof data !== "object" || Array.isArray(data))
+      throw Error("存档不是对象");
+    return {
+      ok: true,
+      present: true,
+      data,
+      bytes: bytes.length,
+      sha256: createHash("sha256").update(bytes).digest("hex"),
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      error: "存档文件无法解析：" + String(error.message || error),
+    };
+  }
+}
+
 class SaveFile {
   constructor({ root, fileName = "classroom-save.json" }) {
     this.root = root;
@@ -29,6 +53,17 @@ class SaveFile {
     this.pendingWrites = 0;
     this.pending = Promise.resolve();
   }
+  formatInfo(target, stat) {
+    return {
+      path: target,
+      directory: path.dirname(target),
+      defaultPath: this.defaultPath,
+      isDefault: target === this.defaultPath,
+      exists: !!stat,
+      bytes: stat ? stat.size : 0,
+      modifiedAt: stat ? stat.mtimeMs : null,
+    };
+  }
   get info() {
     let stat = null;
     try {
@@ -36,46 +71,41 @@ class SaveFile {
     } catch {
       stat = null;
     }
-    return {
-      path: this.file,
-      directory: path.dirname(this.file),
-      defaultPath: this.defaultPath,
-      isDefault: this.file === this.defaultPath,
-      exists: !!stat,
-      bytes: stat ? stat.size : 0,
-      modifiedAt: stat ? stat.mtimeMs : null,
-    };
+    return this.formatInfo(this.file, stat);
+  }
+  async infoAsync() {
+    await this.whenIdle();
+    const target = this.file;
+    let stat = null;
+    try {
+      stat = await fs.promises.stat(target);
+    } catch {
+      stat = null;
+    }
+    return this.formatInfo(target, stat);
   }
   read() {
-    let raw;
+    let bytes;
     try {
-      const bytes=fs.readFileSync(this.file);
-      if(!isUtf8(bytes))return {ok:false,error:"原文件包含无效UTF-8字节，未转换或覆盖"};
-      raw = bytes.toString("utf8");
+      bytes = fs.readFileSync(this.file);
     } catch (error) {
       if (error.code === "ENOENT")
         return { ok: true, present: false, data: null };
       return { ok: false, error: String(error.message || error) };
     }
-    if (Buffer.byteLength(raw) > MAX_BYTES)
-      return { ok: false, error: "存档文件过大，已拒绝读取" };
+    return parseReadBytes(bytes);
+  }
+  async readAsync() {
+    await this.whenIdle();
+    let bytes;
     try {
-      const data = JSON.parse(raw);
-      if (!data || typeof data !== "object" || Array.isArray(data))
-        throw Error("存档不是对象");
-      return {
-        ok: true,
-        present: true,
-        data,
-        bytes: Buffer.byteLength(raw),
-        sha256: createHash("sha256").update(raw).digest("hex"),
-      };
+      bytes = await fs.promises.readFile(this.file);
     } catch (error) {
-      return {
-        ok: false,
-        error: "存档文件无法解析：" + String(error.message || error),
-      };
+      if (error.code === "ENOENT")
+        return { ok: true, present: false, data: null };
+      return { ok: false, error: String(error.message || error) };
     }
+    return parseReadBytes(bytes);
   }
   async readSource() {
     await this.whenIdle();
@@ -93,10 +123,17 @@ class SaveFile {
     return this.pending;
   }
   write(payload) {
-    let text;
+    let bytes;
     try {
-      text = JSON.stringify(payload);
-      if (Buffer.byteLength(text) > MAX_BYTES)
+      const text = JSON.stringify(payload);
+      if (typeof text !== "string") throw TypeError("存档不是可序列化值");
+      if (text.length > MAX_BYTES)
+        return Promise.resolve({
+          ok: false,
+          error: "存档体积超出上限，未写入",
+        });
+      bytes = Buffer.from(text, "utf8");
+      if (bytes.length > MAX_BYTES)
         return Promise.resolve({
           ok: false,
           error: "存档体积超出上限，未写入",
@@ -115,23 +152,15 @@ class SaveFile {
       const tmp = `${target}.tmp`;
       try {
         await fs.promises.mkdir(path.dirname(target), { recursive: true });
-        await fs.promises.writeFile(tmp, text, "utf8");
-        const check = await fs.promises.readFile(tmp, "utf8");
-        if (check !== text) throw Error("写入后校验不一致");
+        await fs.promises.writeFile(tmp, bytes);
+        const readback = await fs.promises.readFile(tmp);
+        if (!readback.equals(bytes)) throw Error("写入后校验不一致");
         await fs.promises.rename(tmp, target);
         const stat = await fs.promises.stat(target);
         return {
           ok: true,
-          bytes: Buffer.byteLength(text),
-          info: {
-            path: target,
-            directory: path.dirname(target),
-            defaultPath: this.defaultPath,
-            isDefault: target === this.defaultPath,
-            exists: true,
-            bytes: stat.size,
-            modifiedAt: stat.mtimeMs,
-          },
+          bytes: bytes.length,
+          info: this.formatInfo(target, stat),
         };
       } catch (error) {
         let message = String(error.message || error);
@@ -160,7 +189,7 @@ class SaveFile {
     if (stat && !stat.isFile()) throw Error("目标不是文件");
     // Never adopt a different file silently: reading happens on next load.
     this.file = target;
-    return this.info;
+    return this.formatInfo(target, stat);
   }
   reset() {
     this.file = this.defaultPath;

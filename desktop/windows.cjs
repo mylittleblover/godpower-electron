@@ -13,6 +13,7 @@ const {
   authorize,
   sanitizeSnapshot,
   sanitizeItemFx,
+  sameSaveContext,
   pickEffectStyle,
 } = require("./contracts.cjs");
 const { branding } = require("./theme.cjs");
@@ -31,6 +32,52 @@ const { SaveVault } = require("./save-vault.cjs");
 const { SaveFlush } = require("./save-flush.cjs");
 const { loadSaveSchema, dispatch: dispatchSaveVault } = require("./save-vault-bridge.cjs");
 const {skipRegion,containsCursor}=require('./effect-pointer.cjs');
+function pickerSnapshot(snapshot) {
+  if (!snapshot) return null;
+  const hasResultBlob =
+    !!snapshot.result &&
+    (!!snapshot.result.avatarDataUrl || !!snapshot.result.groupAvatarDataUrl);
+  const hasHandBlob =
+    !!snapshot.hand &&
+    (!!snapshot.hand.avatarDataUrl || !!snapshot.hand.itemIcon);
+  if (!hasResultBlob && !hasHandBlob) return snapshot;
+  return {
+    ...snapshot,
+    result: hasResultBlob
+      ? { ...snapshot.result, avatarDataUrl: "", groupAvatarDataUrl: "" }
+      : snapshot.result,
+    hand: hasHandBlob
+      ? { ...snapshot.hand, avatarDataUrl: "", itemIcon: "" }
+      : snapshot.hand,
+  };
+}
+function handRevealFingerprint(payload) {
+  const h = payload.hand;
+  return [
+    payload.id,
+    payload.saveContext?.saveId || "",
+    payload.saveContext?.generation ?? "",
+    payload.theme,
+    payload.group?.name || "",
+    h.phase,
+    h.selectionId,
+    h.groupId,
+    h.correct,
+    h.itemRewarded,
+    h.busy,
+    h.rewardComplete,
+    h.canScore,
+    h.canDraw,
+    h.canUse,
+    h.inventoryCount,
+    h.mainItemName,
+    h.itemName,
+    h.motionEnabled,
+    h.avatarDataUrl ? h.avatarDataUrl.length : 0,
+    h.itemIcon ? h.itemIcon.length : 0,
+    ...(payload.slots || []),
+  ].join("\0");
+}
 class Windows {
   constructor(root, { verifiedBuild = null } = {}) {
     this.root = root;
@@ -69,6 +116,12 @@ class Windows {
     this.cachedDisplays = null;
     this.cachedDisplayDtos = null;
     this.displayEventsBound = false;
+    this.lastShellJson = null;
+    this.lastHandRevealKey = null;
+    this.lastHandRevealAvatar = null;
+    this.lastHandRevealIcon = null;
+    this.suppressBroadcast = false;
+    this.levelTimers = [];
     this.installIPC();
     app.on("before-quit", (event) => {
       this.quitting = true;
@@ -129,7 +182,7 @@ class Windows {
                 null,
               ),
             );
-          this.closeEffect();
+          this.closeEffect(true, false);
           this.broadcast();
         });
     }
@@ -168,7 +221,7 @@ class Windows {
       nodeIntegration: false,
       allowRunningInsecureContent: false,
       spellcheck: false,
-      backgroundThrottling: false,
+      backgroundThrottling: role !== "main",
       autoplayPolicy: "no-user-gesture-required",
     };
   }
@@ -200,13 +253,15 @@ class Windows {
     this.main.webContents.on("did-start-loading", () => {
       this.ai?.cancelAll();
       this.lastReveal = null;
-      this.closeEffect();
+      this.lastShellJson = null;
+      this.closeEffect(true, false);
       this.broker.reset();
     });
     this.main.webContents.on("render-process-gone", () => {
       this.ai?.cancelAll();
       this.crashed = true;
-      this.closeEffect();
+      this.lastShellJson = null;
+      this.closeEffect(true, false);
       this.broker.reset();
     });
     this.main.once("ready-to-show", () => {
@@ -222,6 +277,7 @@ class Windows {
     });
     this.main.on("closed", () => {
       this.main = null;
+      this.lastShellJson = null;
       if (!this.quitting) app.quit();
     });
     this.main.loadURL(URLS.main).catch((error) => {
@@ -336,8 +392,7 @@ class Windows {
       this.iconDrag = null;
       clearTimeout(blurTimer);
       clearTimeout(this.boundsTimer);
-      clearTimeout(this.levelTimer);
-      this.iconDrag = null;
+      this.clearLevelTimers();
       this.broker.dropClient(client);
       if (this.picker === win) this.picker = null;
       this.pickerClosing = false;
@@ -378,13 +433,24 @@ class Windows {
       win.moveTop();
     }
   }
+  clearLevelTimers() {
+    if (!this.levelTimers?.length) return;
+    for (const timer of this.levelTimers) clearTimeout(timer);
+    this.levelTimers.length = 0;
+  }
   /* Exclusive fullscreen video and PPT rebuild the topmost band when they enter
      or leave their mode, so the launcher re-asserts its level around that. */
   reassertPickerLevel() {
     this.ensurePickerLevel(true);
-    clearTimeout(this.levelTimer);
-    for (const delay of [1200, 4200])
-      this.levelTimer = setTimeout(() => this.ensurePickerLevel(true), delay);
+    this.clearLevelTimers();
+    this.levelTimers = [1200, 4200].map((delay) => {
+      const timer = setTimeout(() => {
+        const idx = this.levelTimers?.indexOf(timer) ?? -1;
+        if (idx >= 0) this.levelTimers.splice(idx, 1);
+        this.ensurePickerLevel(true);
+      }, delay);
+      return timer;
+    });
   }
   setPickerExpanded(expanded) {
     if (!this.picker || this.picker.isDestroyed()) return;
@@ -457,7 +523,7 @@ class Windows {
       epoch: this.broker.epoch,
       clientEpoch: this.pickerSession,
       ready: this.broker.ready,
-      snapshot: this.broker.snapshot,
+      snapshot: pickerSnapshot(this.broker.snapshot),
       shell: {
         ...this.preferences.value,
         collapsed: !!this.pickerCollapsed,
@@ -471,12 +537,23 @@ class Windows {
     };
   }
   broadcast() {
+    if (this.suppressBroadcast) return;
     this.updateBranding();
     this.revision++;
     if (this.picker && !this.picker.isDestroyed())
       this.picker.webContents.send("gp:state", this.state());
-    if (this.main && !this.main.isDestroyed() && !this.crashed && !this.main.webContents.isDestroyed())
-      this.main.webContents.send("gp:shell", this.preferences.value);
+    if (
+      this.main &&
+      !this.main.isDestroyed() &&
+      !this.crashed &&
+      !this.main.webContents.isDestroyed()
+    ) {
+      const shellJson = JSON.stringify(this.preferences.value);
+      if (shellJson !== this.lastShellJson) {
+        this.lastShellJson = shellJson;
+        this.main.webContents.send("gp:shell", this.preferences.value);
+      }
+    }
   }
   updateBranding() {
     const theme = this.broker.snapshot?.theme === "marx" ? "marx" : "classic";
@@ -500,23 +577,51 @@ class Windows {
     );
   }
   presentHandCard(snapshot, phase = snapshot?.hand?.phase) {
-    const hand=snapshot?.hand,group=snapshot?.groups?.find(g=>g.id===hand?.groupId);
-    if(!hand?.selectionId||!group)return;
-    const id="hand-"+hand.selectionId;
-    const payload={kind:"hand",id,saveContext:snapshot.saveContext,theme:snapshot.theme,hand:{...hand,phase},group,slots:snapshot.slots,effects:{enabled:true,duration:2600,style:"aurora"}};
-    if(this.effectPayload?.kind==="hand"&&this.effect&&!this.effect.isDestroyed()) {
+    const hand = snapshot?.hand,
+      group = snapshot?.groups?.find((g) => g.id === hand?.groupId);
+    if (!hand?.selectionId || !group) return;
+    const id = "hand-" + hand.selectionId;
+    const payload = {
+      kind: "hand",
+      id,
+      saveContext: snapshot.saveContext,
+      theme: snapshot.theme,
+      hand: { ...hand, phase },
+      group,
+      slots: snapshot.slots,
+      effects: { enabled: true, duration: 2600, style: "aurora" },
+    };
+    if (
+      this.effectPayload?.kind === "hand" &&
+      this.effect &&
+      !this.effect.isDestroyed()
+    ) {
       const selectionChanged = this.effectPayload.id !== id;
-      this.effectPayload=payload;
+      this.effectPayload = payload;
       if (selectionChanged) {
         clearTimeout(this.effectTimeout);
         this.effectTimeout = setTimeout(() => this.closeEffect(), 180000);
       }
-      if(!this.effect.webContents.isLoading())this.effect.webContents.send("gp:reveal",payload);
+      if (!this.effect.webContents.isLoading()) {
+        const key = handRevealFingerprint(payload);
+        const avatar = payload.hand.avatarDataUrl || "";
+        const icon = payload.hand.itemIcon || "";
+        if (
+          key !== this.lastHandRevealKey ||
+          avatar !== this.lastHandRevealAvatar ||
+          icon !== this.lastHandRevealIcon
+        ) {
+          this.lastHandRevealKey = key;
+          this.lastHandRevealAvatar = avatar;
+          this.lastHandRevealIcon = icon;
+          this.effect.webContents.send("gp:reveal", payload);
+        }
+      }
       return;
     }
-    const wasActive=this.nativeHandActive;
+    const wasActive = this.nativeHandActive;
     this.present(payload);
-    this.nativeHandActive=wasActive;
+    this.nativeHandActive = wasActive;
   }
   reconcileHandCard() {
     if(!this.nativeHandActive)return;
@@ -535,14 +640,24 @@ class Windows {
   }
   deferFeedback(kind, payload, effects) {
     // One recent visual, never a second business command or an unbounded queue.
-    this.pendingFeedback = { kind, payload, effects, createdAt: Date.now(),
-      context: JSON.stringify(this.broker.snapshot?.saveContext || null) };
+    const ctx = this.broker.snapshot?.saveContext;
+    this.pendingFeedback = {
+      kind,
+      payload,
+      effects,
+      createdAt: Date.now(),
+      context: ctx ? { saveId: ctx.saveId, generation: ctx.generation } : null,
+    };
   }
   flushFeedback() {
     if (!this.pendingFeedback || this.quitting || this.feedbackBlocked()) return;
     const pending = this.pendingFeedback;
     this.pendingFeedback = null;
-    if (Date.now() - pending.createdAt > 8000 || pending.context !== JSON.stringify(this.broker.snapshot?.saveContext || null)) return;
+    if (
+      Date.now() - pending.createdAt > 8000 ||
+      !sameSaveContext(pending.context, this.broker.snapshot?.saveContext)
+    )
+      return;
     if (pending.kind === "item") this.presentItemFx(pending.payload, pending.effects);
     else this.present(pending.payload);
   }
@@ -563,7 +678,7 @@ class Windows {
     if (!handCard && snapshot.result.mode !== "score") this.lastReveal = snapshot.result.id;
     if (!handCard && (!this.preferences.value.effectsEnabled || !snapshot.effects.enabled))
       return;
-    this.closeEffect(false);
+    this.closeEffect(false, false);
     const display = this.targetDisplay(),
       id = handCard ? snapshot.id : snapshot.result.id;
     const win = new BrowserWindow({
@@ -598,7 +713,13 @@ class Windows {
       if (this.effect === win) {
         this.effect = null;
         this.effectPayload = null;
+        this.lastHandRevealKey = null;
+        this.lastHandRevealAvatar = null;
+        this.lastHandRevealIcon = null;
         clearTimeout(this.effectTimeout);
+        clearInterval(this.effectPointerTimer);
+        this.effectPointerTimer = null;
+        this.effectInteractive = false;
         this.escape.release();
         this.broadcast();
       }
@@ -615,18 +736,22 @@ class Windows {
     });
     this.broadcast();
   }
-  closeEffect(resumeFeedback = true) {
-    if(this.effectPayload?.kind==="hand")this.nativeHandActive=false;
+  closeEffect(resumeFeedback = true, emit = true) {
+    const hadEffect = Boolean(this.effect || this.effectPayload);
+    if (this.effectPayload?.kind === "hand") this.nativeHandActive = false;
     clearTimeout(this.effectTimeout);
     clearInterval(this.effectPointerTimer);
-    this.effectPointerTimer=null;
-    this.effectInteractive=false;
+    this.effectPointerTimer = null;
+    this.effectInteractive = false;
+    this.lastHandRevealKey = null;
+    this.lastHandRevealAvatar = null;
+    this.lastHandRevealIcon = null;
     const win = this.effect;
     this.effect = null;
     this.effectPayload = null;
     this.escape.release();
     if (win && !win.isDestroyed()) win.destroy();
-    this.broadcast();
+    if (emit && hadEffect) this.broadcast();
     if (resumeFeedback) this.flushFeedback();
   }
   /* The item cinematic is a second payload shape of the same full-screen
@@ -638,7 +763,7 @@ class Windows {
       this.deferFeedback("item", payload, effects);
       return;
     }
-    this.closeEffect(false);
+    this.closeEffect(false, false);
     const display = this.targetDisplay();
     const win = new BrowserWindow({
       ...display.bounds,
@@ -672,7 +797,13 @@ class Windows {
       if (this.effect === win) {
         this.effect = null;
         this.effectPayload = null;
+        this.lastHandRevealKey = null;
+        this.lastHandRevealAvatar = null;
+        this.lastHandRevealIcon = null;
         clearTimeout(this.effectTimeout);
+        clearInterval(this.effectPointerTimer);
+        this.effectPointerTimer = null;
+        this.effectInteractive = false;
         this.escape.release();
         this.broadcast();
       }
@@ -757,16 +888,27 @@ class Windows {
     ipcMain.on("gp:ready", (event) => {
       if (!this.authorized(event, "main")) return;
       this.broker.ready = true;
+      this.lastShellJson = null;
       this.broadcast();
     });
     ipcMain.on("gp:publish", (event, value) => {
       if (!this.authorized(event, "main")) return;
       try {
-        const changed=this.broker.acceptSnapshot(sanitizeSnapshot(value));
-        if(changed){this.pendingFeedback=null;this.closeEffect(false);this.lastReveal=null;}
-        if (this.broker.ready) this.present(this.broker.snapshot);
-        this.reconcileHandCard();
-        this.flushFeedback();
+        const snapshot = sanitizeSnapshot(value);
+        const changed = this.broker.acceptSnapshot(snapshot);
+        this.suppressBroadcast = true;
+        try {
+          if (changed) {
+            this.pendingFeedback = null;
+            this.closeEffect(false, false);
+            this.lastReveal = null;
+          }
+          if (this.broker.ready) this.present(this.broker.snapshot);
+          this.reconcileHandCard();
+          this.flushFeedback();
+        } finally {
+          this.suppressBroadcast = false;
+        }
         this.broadcast();
       } catch (error) {
         console.error("Rejected classroom snapshot:", error.message);
@@ -782,12 +924,15 @@ class Windows {
         root: path.join(app.getPath("documents"), "GodPower", "save-library-v2"),
         schema: loadSaveSchema(this.root, { verifiedBuild: this.verifiedBuild }),
       });
-      return dispatchSaveVault(this.saveVault, action, args);
+      return dispatchSaveVault(this.saveVault, action, args, { owned: true });
     });
     ipcMain.handle("gp:save-file-info", async (event) => {
       requireRole(event, "main");
       await this.saveFile.whenIdle();
-      return this.saveFile.info;
+      const infoAsync = this.saveFile.infoAsync;
+      return typeof infoAsync === "function"
+        ? infoAsync.call(this.saveFile)
+        : (infoAsync ?? this.saveFile.info);
     });
     ipcMain.handle("gp:save-file-source", (event) => {
       requireRole(event,"main");
@@ -796,7 +941,7 @@ class Windows {
     ipcMain.handle("gp:save-file-read", async (event) => {
       requireRole(event, "main");
       await this.saveFile.whenIdle();
-      return this.saveFile.read();
+      return this.saveFile.readAsync?.() ?? this.saveFile.read();
     });
     ipcMain.handle("gp:save-file-write", (event, payload) => {
       requireRole(event, "main");
@@ -851,8 +996,9 @@ class Windows {
     });
     ipcMain.handle("gp:open-picker", (event) => {
       requireRole(event, "main");
+      const existed = Boolean(this.picker && !this.picker.isDestroyed());
       this.openPicker({ expanded: true });
-      this.setPickerExpanded(true);
+      if (!existed) this.setPickerExpanded(true);
       return { ok: true };
     });
     ipcMain.handle("gp:get-state", (event) => {
@@ -896,9 +1042,11 @@ class Windows {
           if(next.moved)this.picker.setBounds(iconBounds(next,this.getDisplays()));
         }
         if(action === "dragMove")return {ok:true};
-        this.iconDrag=null;this.savePicker();
-        if(action === "dragEnd"&&!drag.moved&&this.pickerCollapsed)this.showLauncher();
-        return {ok:true};
+        this.iconDrag = null;
+        if (drag.moved) this.savePicker();
+        if (action === "dragEnd" && !drag.moved && this.pickerCollapsed)
+          this.showLauncher();
+        return { ok: true };
       }
       if (action === "close") {
         this.picker.close();
@@ -931,7 +1079,7 @@ class Windows {
       }
       if (action === "effects" && typeof value === "boolean") {
         const ok = this.preferences.update({ effectsEnabled: value });
-        if (!value) this.closeEffect();
+        if (!value) this.closeEffect(true, false);
         this.broadcast();
         return { ok };
       }
@@ -968,6 +1116,11 @@ class Windows {
     });
     ipcMain.on("gp:effect-ready", (event) => {
       if (!this.authorized(event, "effect") || !this.effectPayload) return;
+      if (this.effectPayload.kind === "hand") {
+        this.lastHandRevealKey = handRevealFingerprint(this.effectPayload);
+        this.lastHandRevealAvatar = this.effectPayload.hand.avatarDataUrl || "";
+        this.lastHandRevealIcon = this.effectPayload.hand.itemIcon || "";
+      }
       this.effect.webContents.send("gp:reveal", this.effectPayload);
       this.effect.showInactive();
       this.escape.acquire(() => this.closeEffect());
@@ -984,24 +1137,43 @@ class Windows {
         this.authorized(event, "effect") &&
         msg?.id === this.effectPayload?.id &&
         typeof msg.value === "boolean"
-      )
-      {
-        const win=this.effect,id=msg.id;
-        const region=skipRegion(msg.region,win.getBounds());
-        if(region&&this.effectPayload.kind!=='hand'){
+      ) {
+        const win = this.effect,
+          id = msg.id;
+        if (msg.region === null) {
           clearInterval(this.effectPointerTimer);
-          const pointerTimer=setInterval(()=>{
-            if(this.effect!==win||win.isDestroyed()||this.effectPayload?.id!==id){clearInterval(pointerTimer);if(this.effectPointerTimer===pointerTimer)this.effectPointerTimer=null;return;}
-            const active=containsCursor(region,win.getBounds(),screen.getCursorScreenPoint());
-            if(active===this.effectInteractive)return;
-            this.effectInteractive=active;
-            win.setIgnoreMouseEvents(!active,{forward:true});
-          },50);
-          this.effectPointerTimer=pointerTimer;
-          pointerTimer.unref?.();
+          this.effectPointerTimer = null;
+        } else {
+          const bounds = win.getBounds();
+          const region = skipRegion(msg.region, bounds);
+          if (region && this.effectPayload.kind !== "hand") {
+            clearInterval(this.effectPointerTimer);
+            const pointerTimer = setInterval(() => {
+              if (
+                this.effect !== win ||
+                win.isDestroyed() ||
+                this.effectPayload?.id !== id
+              ) {
+                clearInterval(pointerTimer);
+                if (this.effectPointerTimer === pointerTimer)
+                  this.effectPointerTimer = null;
+                return;
+              }
+              const active = containsCursor(
+                region,
+                bounds,
+                screen.getCursorScreenPoint(),
+              );
+              if (active === this.effectInteractive) return;
+              this.effectInteractive = active;
+              win.setIgnoreMouseEvents(!active, { forward: true });
+            }, 50);
+            this.effectPointerTimer = pointerTimer;
+            pointerTimer.unref?.();
+          }
         }
-        this.effectInteractive=this.effectPayload.kind==='hand'||msg.value;
-        win.setIgnoreMouseEvents(!this.effectInteractive,{forward:true});
+        this.effectInteractive = this.effectPayload.kind === "hand" || msg.value;
+        win.setIgnoreMouseEvents(!this.effectInteractive, { forward: true });
       }
     });
   }

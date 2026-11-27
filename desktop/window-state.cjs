@@ -44,8 +44,10 @@ class WindowState {
       iconPosition: null,
       saveFile: null,
     };
+    this.lastJson = null;
     try {
-      const v = JSON.parse(fs.readFileSync(file, "utf8"));
+      const raw = fs.readFileSync(file, "utf8");
+      const v = JSON.parse(raw);
       if (
         v.iconPosition &&
         ["x", "y"].every((k) => Number.isFinite(v.iconPosition[k]))
@@ -69,18 +71,24 @@ class WindowState {
         path.isAbsolute(v.saveFile)
       )
         this.value.saveFile = v.saveFile;
+      const canonical = JSON.stringify(this.value, null, 2);
+      if (raw === canonical) this.lastJson = canonical;
     } catch (e) {
       if (e.code !== "ENOENT")
         console.warn("Window preferences unavailable:", e.message);
     }
   }
   update(patch) {
-    this.value = { ...this.value, ...patch };
+    const next = { ...this.value, ...patch };
+    this.value = next;
     try {
+      const json = JSON.stringify(next, null, 2);
+      if (json === this.lastJson) return true;
       fs.mkdirSync(path.dirname(this.file), { recursive: true });
       const tmp = this.file + ".tmp";
-      fs.writeFileSync(tmp, JSON.stringify(this.value, null, 2));
+      fs.writeFileSync(tmp, json);
       fs.renameSync(tmp, this.file);
+      this.lastJson = json;
     } catch (e) {
       console.error("Window preferences not saved:", e.message);
       return false;

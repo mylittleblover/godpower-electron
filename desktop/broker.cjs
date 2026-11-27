@@ -1,6 +1,6 @@
 "use strict";
 const { randomUUID } = require("node:crypto");
-const { validateCommand } = require("./contracts.cjs");
+const { validateCommand, sameSaveContext } = require("./contracts.cjs");
 class Broker {
   constructor(send, { timeout = 12000, onChange = () => {} } = {}) {
     this.send = send;
@@ -61,13 +61,18 @@ class Broker {
     }
   }
   acceptSnapshot(snapshot) {
-    const old=JSON.stringify(this.snapshot?.saveContext||null),next=JSON.stringify(snapshot.saveContext||null);
-    const changed=this.snapshot!==null&&old!==next;
-    if(changed){
-      for(const id of this.pending.keys())this.finish(id,{ok:false,error:"SAVE_CHANGED"});
-      this.epoch=randomUUID();this.receipts.clear();this.high.clear();
+    const changed =
+      this.snapshot !== null &&
+      !sameSaveContext(this.snapshot.saveContext, snapshot.saveContext);
+    if (changed) {
+      for (const id of this.pending.keys())
+        this.finish(id, { ok: false, error: "SAVE_CHANGED" });
+      this.epoch = randomUUID();
+      this.receipts.clear();
+      this.high.clear();
     }
-    this.snapshot=snapshot;return changed;
+    this.snapshot = snapshot;
+    return changed;
   }
   finish(id, result) {
     const p = this.pending.get(id);

@@ -7,6 +7,8 @@
   let focusOwner = null;
   let active = null;
   let tooltip = null;
+  let positionFrame = null;
+  const titleObserver = new MutationObserver(refreshTitle);
 
   function titleOwner(target) {
     return target instanceof Element ? target.closest("[title]") : null;
@@ -47,9 +49,26 @@
     else owner.removeAttribute("aria-describedby");
   }
 
+  function cancelScheduledPosition() {
+    if (positionFrame !== null) {
+      cancelAnimationFrame(positionFrame);
+      positionFrame = null;
+    }
+  }
+
+  function schedulePosition() {
+    if (!active || !tooltip || tooltip.hidden) return;
+    if (positionFrame !== null) return;
+    positionFrame = requestAnimationFrame(() => {
+      positionFrame = null;
+      position();
+    });
+  }
+
   function dismiss() {
     if (!active) return;
     clearTimeout(active.timer);
+    cancelScheduledPosition();
     active.dismissed = true;
     if (tooltip) tooltip.hidden = true;
     removeDescription(active.owner);
@@ -86,9 +105,9 @@
   }
 
   function suppressTitle() {
-    active.observer.disconnect();
+    titleObserver.disconnect();
     active.owner.setAttribute("title", "");
-    active.observer.observe(active.owner, {
+    titleObserver.observe(active.owner, {
       attributes: true,
       attributeFilter: ["title"],
     });
@@ -116,7 +135,7 @@
     if (!active) return;
     const previous = active;
     dismiss();
-    previous.observer.disconnect();
+    titleObserver.disconnect();
     // A renderer may have changed the title before its observer callback ran.
     if (previous.owner.getAttribute("title") === "") {
       if (previous.savedTitle === null) previous.owner.removeAttribute("title");
@@ -141,7 +160,6 @@
       savedTitle: owner.getAttribute("title"),
       describedBy: owner.getAttribute("aria-describedby"),
       dismissed: false,
-      observer: new MutationObserver(refreshTitle),
       timer: null,
       temporaryLabel: null,
     };
@@ -201,7 +219,21 @@
     if (event.key === "Escape") dismiss();
   });
   window.addEventListener("blur", cancel);
-  window.addEventListener("resize", position);
-  document.addEventListener("scroll", position, true);
+  window.addEventListener("resize", schedulePosition, { passive: true });
+  document.addEventListener(
+    "scroll",
+    (event) => {
+      if (!active || !tooltip || tooltip.hidden) return;
+      const target = event.target;
+      if (
+        target !== document &&
+        target !== window &&
+        !target?.contains?.(active.owner)
+      )
+        return;
+      schedulePosition();
+    },
+    { capture: true, passive: true },
+  );
   window.GodpowerTooltips = { dismiss, cancel, reset: cancel };
 })();

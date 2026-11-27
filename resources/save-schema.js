@@ -58,16 +58,22 @@
       }
       return;
     }
-    const keys = Object.keys(value);
     if (depth === 40) {
-      if (keys.length > 0) {
-        for (let i = 0; i < keys.length; i++) checkSafeKey(keys[i]);
-        fail("save nesting exceeds limit");
+      let hasOwnKey = false;
+      for (const key in value) {
+        if (!Object.hasOwn(value, key)) continue;
+        hasOwnKey = true;
+        checkSafeKey(key);
       }
+      if (hasOwnKey) fail("save nesting exceeds limit");
       return;
     }
-    for (let i = 0; i < keys.length; i++) {
-      const key = keys[i];
+    let keyCount = 0;
+    let firstKey = null;
+    for (const key in value) {
+      if (!Object.hasOwn(value, key)) continue;
+      keyCount++;
+      if (keyCount === 1) firstKey = key;
       checkSafeKey(key);
       const child = value[key];
       if (child && typeof child === "object")
@@ -77,8 +83,8 @@
     }
     if (
       matchRefsOut !== null &&
-      keys.length === 1 &&
-      keys[0] === "$asset" &&
+      keyCount === 1 &&
+      firstKey === "$asset" &&
       typeof value.$asset === "string"
     )
       matchRefsOut.add(value.$asset);
@@ -117,18 +123,24 @@
         fail("invalid inventory");
     }
   }
-  function assertV2(input) {
+  function assertV2(input, options = null) {
     if (
       !object(input) ||
       input.kind !== "godpower.save" ||
       input.schemaVersion !== 2
     )
       fail("unsupported save kind/format");
+    const trustedArchives =
+      options && Array.isArray(options.trustedArchives)
+        ? options.trustedArchives
+        : null;
+    const skipArchivesWalk =
+      trustedArchives !== null && input.archives === trustedArchives;
     const matchAssetRefs = new Set();
-    const topKeys = Object.keys(input);
-    for (let i = 0; i < topKeys.length; i++) {
-      const key = topKeys[i];
+    for (const key in input) {
+      if (!Object.hasOwn(input, key)) continue;
       checkSafeKey(key);
+      if (skipArchivesWalk && key === "archives") continue;
       const child = input[key];
       if (key === "match" && child && typeof child === "object")
         safeTree(child, 1, matchAssetRefs);
@@ -169,9 +181,11 @@
       fail("invalid saveAllIn option");
     if (!Array.isArray(input.archives) || input.archives.length > 10000)
       fail("archives must be an array");
-    for (const archive of input.archives) {
-      if (!object(archive)) fail("invalid archive entry");
-      if (archive.groups !== undefined) validateGroups(archive.groups, false);
+    if (!skipArchivesWalk) {
+      for (const archive of input.archives) {
+        if (!object(archive)) fail("invalid archive entry");
+        if (archive.groups !== undefined) validateGroups(archive.groups, false);
+      }
     }
     if (input.match.pendingSettlement !== undefined) {
       const pending = input.match.pendingSettlement;

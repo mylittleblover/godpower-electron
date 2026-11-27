@@ -68,14 +68,18 @@ window.HandCards = (() => {
     const draw = root.querySelector('[data-hand-command="draw"] span');
     if (draw) draw.textContent = current.hand.canDraw ? "本次正式抽取" : "当前状态不可抽取";
   }
+  const compactAssetKey = (str) =>
+    typeof str === "string" && str
+      ? `${str.length}:${str.slice(0, 24)}:${str.slice(-24)}`
+      : "";
   const paintKeyFor = (payload, phase) => {
     const hand = payload.hand;
     return [
       payload.id,
       phase,
       payload.group.name,
-      hand.avatarDataUrl,
-      hand.itemIcon,
+      compactAssetKey(hand.avatarDataUrl),
+      compactAssetKey(hand.itemIcon),
       hand.itemName,
       hand.mainItemName,
       hand.inventoryCount,
@@ -83,7 +87,7 @@ window.HandCards = (() => {
       ...(payload.slots || []),
     ].join("\0");
   };
-  function paint() {
+  function paint(precomputedKey) {
     if (!current) return;
     const hand = current.hand,
       phase = localPhase || hand.phase;
@@ -91,7 +95,10 @@ window.HandCards = (() => {
     root.dataset.phase = phase;
     root.dataset.motion = hand.motionEnabled === false ? "off" : "on";
     document.body.dataset.effectKind = "hand";
-    const key = paintKeyFor(current, phase);
+    const key =
+      precomputedKey !== undefined
+        ? precomputedKey
+        : paintKeyFor(current, phase);
     if (painted === key) { syncControls(); return; }
     painted = key;
     root.dataset.longName = String(current.group.name.length > 40);
@@ -115,42 +122,44 @@ window.HandCards = (() => {
   }
   function render(payload, onExit) {
     const hand = payload.hand;
-    const nextSignature = `${paintKeyFor(payload, hand.phase)}\0${Boolean(hand.busy)}\0${Boolean(hand.canScore)}\0${Boolean(hand.canDraw)}\0${Boolean(hand.canUse)}`;
     if (current?.id !== payload.id) {
       clearTimeout(timer);
       localPhase = null;
       busy = false;
       root.inert = false;
     }
-    if (current?.hand.phase !== payload.hand.phase) localPhase = null;
+    if (current?.hand.phase !== hand.phase) localPhase = null;
+    const phase = localPhase || hand.phase;
+    const paintKey = paintKeyFor(payload, phase);
+    const nextSignature = `${paintKey}\0${hand.phase}\0${Boolean(hand.busy)}\0${Boolean(hand.canScore)}\0${Boolean(hand.canDraw)}\0${Boolean(hand.canUse)}`;
     current = payload;
     exit = onExit;
     if (nextSignature === signature) return;
     signature = nextSignature;
-    paint();
+    paint(paintKey);
     const stage = document.getElementById("stage");
     stage.classList.add("active");
-    if (payload.hand.motionEnabled === false) {
+    if (hand.motionEnabled === false) {
       stage.style.animation = "none";
       stage.style.opacity = "1";
     }
-    if (payload.hand.phase === "DRAW") {
+    if (hand.phase === "DRAW") {
       clearTimeout(timer);
       godpowerDesktop.interactive(payload.id, true);
       timer = setTimeout(
         () => {
           if (current?.id !== payload.id) return;
-          document
-            .querySelector(".native-hand-reel")
-            ?.classList.add("revealed");
           const reel = document.querySelector(".native-hand-reel");
-          if (reel && payload.hand.itemIcon)
-            reel.innerHTML = `<img src="${E(payload.hand.itemIcon)}" alt="${E(payload.hand.itemName || "抽中道具")}">`;
+          if (reel) {
+            reel.classList.add("revealed");
+            if (hand.itemIcon)
+              reel.innerHTML = `<img src="${E(hand.itemIcon)}" alt="${E(hand.itemName || "抽中道具")}">`;
+          }
           const label = document.getElementById("nativeHandDrawName");
-          if (label) label.textContent = payload.hand.itemName || "道具已入库";
+          if (label) label.textContent = hand.itemName || "道具已入库";
           timer = setTimeout(close, 1500);
         },
-        payload.hand.motionEnabled === false ? 0 : 900,
+        hand.motionEnabled === false ? 0 : 900,
       );
     }
   }

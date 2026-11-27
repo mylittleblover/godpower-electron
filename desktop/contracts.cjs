@@ -96,16 +96,48 @@ function validateCommand(action, p = {}) {
   }
   return Object.fromEntries(fields.map((k) => [k, p[k]]));
 }
+const DATA_URL_CACHE_MAX = 128;
+const AVATAR_FLAG = 1;
+const ICON_FLAG = 2;
+const validatedDataUrls = new Map();
+const AVATAR_DATA_URL_RE = /^data:image\/webp;base64,[A-Za-z0-9+/=]+$/;
+const ICON_DATA_URL_RE =
+  /^data:image\/(?:png|webp|jpeg|gif|svg\+xml);base64,[A-Za-z0-9+/=]+$/;
+function rememberValidatedDataUrl(value, flags) {
+  const existing = validatedDataUrls.get(value) || 0;
+  if (existing) validatedDataUrls.delete(value);
+  else if (validatedDataUrls.size >= DATA_URL_CACHE_MAX)
+    validatedDataUrls.delete(validatedDataUrls.keys().next().value);
+  validatedDataUrls.set(value, existing | flags);
+}
 function avatarDataUrl(value) {
-  return typeof value === "string" &&
-    value.length <= 180000 &&
-    /^data:image\/webp;base64,[A-Za-z0-9+/=]+$/.test(value)
-    ? value
-    : "";
+  if (typeof value !== "string" || !value || value.length > 180000) return "";
+  const cached = validatedDataUrls.get(value);
+  if (cached && cached & AVATAR_FLAG) {
+    validatedDataUrls.delete(value);
+    validatedDataUrls.set(value, cached);
+    return value;
+  }
+  if (!AVATAR_DATA_URL_RE.test(value)) return "";
+  rememberValidatedDataUrl(value, AVATAR_FLAG | ICON_FLAG);
+  return value;
 }
 function iconDataUrl(value) {
-  return typeof value === "string" && value.length <= 400000 &&
-    /^data:image\/(?:png|webp|jpeg|gif|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(value) ? value : "";
+  if (typeof value !== "string" || !value || value.length > 400000) return "";
+  const cached = validatedDataUrls.get(value);
+  if (cached && cached & ICON_FLAG) {
+    validatedDataUrls.delete(value);
+    validatedDataUrls.set(value, cached);
+    return value;
+  }
+  if (!ICON_DATA_URL_RE.test(value)) return "";
+  rememberValidatedDataUrl(value, ICON_FLAG);
+  return value;
+}
+function sameSaveContext(a, b) {
+  if (!a && !b) return true;
+  if (!a || !b) return false;
+  return a.saveId === b.saveId && a.generation === b.generation;
 }
 function sanitizeSnapshot(s) {
   if (
@@ -143,10 +175,11 @@ function sanitizeSnapshot(s) {
     members: integer(g.members),
     score: integer(g.score),
   }));
+  const groupIds = new Set(groups.map((g) => g.id));
   let result = null;
   if (s.result) {
     const r = s.result;
-    if (!groups.some((g) => g.id === r.groupId) || !modes.includes(r.mode))
+    if (!groupIds.has(r.groupId) || !modes.includes(r.mode))
       throw Error("INVALID_RESULT");
     result = {
       id: text(r.id, 120),
@@ -160,19 +193,13 @@ function sanitizeSnapshot(s) {
       name: text(r.name),
       number: r.number == null ? null : text(String(r.number), 40),
       memberName: r.memberName == null ? null : text(r.memberName),
-      avatarDataUrl:
-        typeof r.avatarDataUrl === "string" &&
-        r.avatarDataUrl.length <= 180_000 &&
-        /^data:image\/webp;base64,[A-Za-z0-9+/=]+$/.test(r.avatarDataUrl)
-          ? r.avatarDataUrl
-          : "",
+      avatarDataUrl: avatarDataUrl(r.avatarDataUrl),
     };
   }
   const effects = s.effects || {};
   const hand = s.hand || {};
   const handGroupId =
-    Number.isSafeInteger(hand.groupId) &&
-    groups.some((g) => g.id === hand.groupId)
+    Number.isSafeInteger(hand.groupId) && groupIds.has(hand.groupId)
       ? hand.groupId
       : null;
   return {
@@ -185,7 +212,7 @@ function sanitizeSnapshot(s) {
     preselectedGroupIds: (Array.isArray(s.preselectedGroupIds)
       ? s.preselectedGroupIds
       : []
-    ).filter((x) => Number.isSafeInteger(x) && groups.some((g) => g.id === x)),
+    ).filter((x) => Number.isSafeInteger(x) && groupIds.has(x)),
     remaining: text(s.remaining || ""),
     preview: {
       group: text(s.preview?.group || ""),
@@ -297,6 +324,7 @@ module.exports = {
   validateCommand,
   sanitizeSnapshot,
   sanitizeItemFx,
+  sameSaveContext,
   EFFECT_STYLES,
   pickEffectStyle,
 };

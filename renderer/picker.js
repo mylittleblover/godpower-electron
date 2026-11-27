@@ -1,6 +1,7 @@
 "use strict";
 const api = window.godpowerDesktop,
-  $ = (id) => document.getElementById(id);
+  $ = (id) => document.getElementById(id),
+  modeButtons = [...document.querySelectorAll("[data-mode]")];
 let current = null,
   revision = -1,
   pending = false,
@@ -89,18 +90,36 @@ function syncButtonGroup(container, isPressed, disabled) {
 }
 function render(state) {
   if (!state || state.revision < revision) return;
-  document.body.dataset.collapsed = String(state.shell.collapsed);
   current = state;
   revision = state.revision;
-  const s = state.snapshot,
-    ready = state.ready && !!s,
-    busy = !ready || pending;
+  const s = state.snapshot;
   const marx = s?.theme === "marx";
-  document.body.dataset.theme = marx ? "marx" : "classic";
+  const theme = marx ? "marx" : "classic";
+  if (document.body.dataset.theme !== theme) document.body.dataset.theme = theme;
   document.body.classList.toggle("theme-marx", marx);
-  $("pickerGlyph").textContent = marx ? "★" : "✦";
-  $("brandGlyph").textContent = marx ? "★" : "✦";
-  document.title = `课堂点名 · ${marx ? "马克思的力量" : "上帝的力量"}`;
+  const glyph = marx ? "★" : "✦";
+  const pickerGlyph = $("pickerGlyph");
+  if (pickerGlyph.textContent !== glyph) pickerGlyph.textContent = glyph;
+  const collapsed = String(state.shell.collapsed);
+  if (document.body.dataset.collapsed !== collapsed)
+    document.body.dataset.collapsed = collapsed;
+  // The native window owns the current view; the renderer mirrors it so a
+  // collapsed icon, the launcher menu and the panel never disagree.
+  const shellView = state.shell.view || "icon";
+  view = shellView;
+  if (document.body.dataset.view !== view) document.body.dataset.view = view;
+  const launcher = $("launcher");
+  const hideLauncher = view !== "launcher";
+  if (launcher.hidden !== hideLauncher) launcher.hidden = hideLauncher;
+  const title = `课堂点名 · ${marx ? "马克思的力量" : "上帝的力量"}`;
+  if (document.title !== title) document.title = title;
+  // When collapsed to the floating icon, defer hidden panel DOM reconciliation
+  // until the launcher opens or the panel expands (Windows broadcasts fresh state).
+  if (state.shell.collapsed && shellView === "icon") return;
+  const ready = state.ready && !!s,
+    busy = !ready || pending;
+  const brandGlyph = $("brandGlyph");
+  if (brandGlyph.textContent !== glyph) brandGlyph.textContent = glyph;
   document.body.dataset.ready = ready;
   $("connection").textContent = ready
     ? "主课堂已连接 · 实时同步"
@@ -124,16 +143,8 @@ function render(state) {
     $("display").dataset.signature = displaySignature;
   }
   $("display").value = state.shell.displayId;
-  // The native window owns the current view; the renderer mirrors it so a
-  // collapsed icon, the launcher menu and the panel never disagree.
-  const shellView = state.shell.view || "icon";
   if (shellView === "hand") pane = "hand";
   else if (shellView === "picker") pane = "picker";
-  view = shellView;
-  document.body.dataset.view = view;
-  $("launcher").hidden = view !== "launcher";
-  // The collapsed icon still renders the live panel: the drawing engine feeds
-  // the roulette from the same DOM, and hiding it must not freeze updates.
   const handView = pane === "hand";
   $("panelTitle").textContent = handView ? "课堂举手" : "课堂点名";
   $("modes").hidden = handView;
@@ -143,9 +154,10 @@ function render(state) {
     renderHand(s, busy, state);
     return;
   }
-  for (const b of document.querySelectorAll("[data-mode]")) {
-    b.disabled =
-      busy || ["rolling", "settling", "preparing"].includes(s?.phase);
+  const modeDisabled =
+    busy || ["rolling", "settling", "preparing"].includes(s?.phase);
+  for (const b of modeButtons) {
+    b.disabled = modeDisabled;
     b.setAttribute("aria-pressed", String(b.dataset.mode === s?.mode));
   }
   if (!s) {
@@ -330,11 +342,9 @@ function renderHand(s, busy, state) {
   $("handInventory").textContent = `道具栏 ${hand.inventoryCount || 0}/3`;
   void state;
 }
-document
-  .querySelectorAll("[data-mode]")
-  .forEach((b) =>
-    b.addEventListener("click", () => run("mode", { mode: b.dataset.mode })),
-  );
+modeButtons.forEach((b) =>
+  b.addEventListener("click", () => run("mode", { mode: b.dataset.mode })),
+);
 $("lever").addEventListener("click", () =>
   run(current?.snapshot?.phase === "rolling" ? "stop" : "start"),
 );
