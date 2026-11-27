@@ -50,6 +50,10 @@ function installProtocol(protocol, root) {
       "renderer/picker.html",
       "text/html; charset=utf-8",
     ],
+    "classroom://picker/animal-fonts.css": [
+      "renderer/animal-fonts.css",
+      "text/css; charset=utf-8",
+    ],
     "classroom://picker/picker.js": [
       "renderer/picker.js",
       "text/javascript; charset=utf-8",
@@ -61,6 +65,10 @@ function installProtocol(protocol, root) {
     "classroom://effect/index.html": [
       "renderer/effect.html",
       "text/html; charset=utf-8",
+    ],
+    "classroom://effect/animal-fonts.css": [
+      "renderer/animal-fonts.css",
+      "text/css; charset=utf-8",
     ],
     "classroom://effect/hand-cards.js": ["renderer/hand-cards.js", "text/javascript;charset=utf-8"],
     "classroom://effect/hand-cards.css": ["renderer/hand-cards.css", "text/css;charset=utf-8"],

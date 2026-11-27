@@ -317,16 +317,16 @@ function renderHand(s, busy, state) {
   $("handCustomScore").querySelector("button").disabled = busy || locked || !hand.canScore;
   $("handDelta").disabled = busy || locked;
   $("handDraw").disabled = busy || locked || !hand.canDraw;
-  $("handDraw").textContent = hand.itemRewarded
+  $("handDrawLabel").textContent = hand.itemRewarded
     ? `已获得 ${hand.itemName || "道具"}`
     : hand.canDraw
-      ? "🎁 抽取道具"
-      : `🎁 抽取道具（${hand.inventoryCount || 0}/3）`;
+      ? "抽取道具"
+      : `抽取道具（${hand.inventoryCount || 0}/3）`;
   $("handUse").hidden = active == null;
   $("handUse").disabled = busy || locked || hand.canUse !== true;
-  $("handUse").textContent = hand.mainItemName
-    ? `🎒 使用：${hand.mainItemName}`
-    : "🎒 没有主要道具";
+  $("handUseLabel").textContent = hand.mainItemName
+    ? `使用：${hand.mainItemName}`
+    : "没有主要道具";
   $("handInventory").textContent = `道具栏 ${hand.inventoryCount || 0}/3`;
   void state;
 }

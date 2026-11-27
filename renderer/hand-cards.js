@@ -20,15 +20,14 @@ window.HandCards = (() => {
           "'": "&#39;",
         })[c],
     );
-  const paths = {
-    yes: "m5 12 4 4L19 6",
-    no: "m6 6 12 12M18 6 6 18",
-    score: "M12 5v14M5 12h14",
-    draw: "M3 8h18v12H3ZM12 8v12M3 12h18M12 8C4 8 5 1 9 4l3 4c8 0 7-7 3-4Z",
-    use: "m14 3 7 7-4 4-3-3-7 10-4-4 10-7-3-3Z",
+  const icons = {
+    yes: '<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="#2A2A2A" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="24" cy="24" r="17" fill="#588157"/><path d="M15 24.5 L21 30.5 L32 18.5" stroke="#FFFFFF" stroke-width="4.5" fill="none"/></svg>',
+    no: '<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="#2A2A2A" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="24" cy="24" r="17" fill="#FAEDCD"/><path d="M17 17 L 31 31" stroke="#E76F51" stroke-width="4.5"/><path d="M31 17 L 17 31" stroke="#E76F51" stroke-width="4.5"/></svg>',
+    score: '<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="#2A2A2A" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="24" cy="24" r="17" fill="#E9C46A"/><path d="M24 15 L 24 33" stroke="#2A2A2A" stroke-width="4.5"/><path d="M15 24 L 33 24" stroke="#2A2A2A" stroke-width="4.5"/></svg>',
+    draw: '<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="#2A2A2A" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="20" width="32" height="22" fill="#E76F51"/><rect x="8" y="14" width="32" height="8" fill="#F4A6A4"/><path d="M24 14 L24 42" stroke="#2A2A2A" stroke-width="3"/><path d="M18 14 C 12 10 16 4 22 8 C 24 10 24 14 24 14 Z" fill="#F4A6A4"/><path d="M30 14 C 36 10 32 4 26 8 C 24 10 24 14 24 14 Z" fill="#F4A6A4"/></svg>',
+    use: '<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="#2A2A2A" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="14" width="30" height="26" rx="7" fill="#2A9D8F"/><path d="M18 14 C 18 8 30 8 30 14" stroke="#2A2A2A" stroke-width="3" fill="none"/><rect x="16" y="27" width="16" height="9" rx="3" fill="#E9C46A"/><path d="M20 27 L28 27" stroke="#8B5E3C" stroke-width="2.5" fill="none"/><circle cx="24" cy="32" r="1.6" fill="#8B5E3C" stroke="none"/></svg>',
   };
-  const icon = (key) =>
-    `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[key] || paths.draw}"/></svg>`;
+  const icon = (key) => icons[key] || icons.draw;
   function close() {
     clearTimeout(timer);
     timer = null;
