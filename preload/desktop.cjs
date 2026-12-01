@@ -29,6 +29,7 @@ if (role === "main")
     ready: () => ipcRenderer.send("gp:ready"),
     showScore: (value) => ipcRenderer.send("gp:score-effect", value),
     showItemFx: (value) => ipcRenderer.send("gp:item-effect", value),
+    showItemDrawFx: (value) => ipcRenderer.send("gp:item-draw-effect", value),
     saveVault: Object.freeze({
       list: () => ipcRenderer.invoke("gp:save-vault", "list", []),
       load: (id) => ipcRenderer.invoke("gp:save-vault", "load", [id]),

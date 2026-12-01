@@ -20,6 +20,9 @@ const errors = {
   ANSWER_NOT_CORRECT: "回答正确后才能加分或抽道具。",
   REWARD_ALREADY_GIVEN: "本次举手已经发放过道具。",
   NO_DRAW: "该组当前不能抽取道具（负分或三个道具槽已满）。",
+  NO_ITEM: "该组当前没有可使用的主要道具。",
+  ITEM_NOT_USED: "道具未能发动，请检查当前条件。",
+  ITEMS_DISABLED: "当前已关闭道具系统。",
   INVALID_SCORE: "请输入非零安全整数。",
   COMMAND_REJECTED: "课堂拒绝了本次操作，请检查主窗口状态。",
   MAIN_UNAVAILABLE: "主窗口未就绪，请打开或恢复主窗口。",
@@ -41,8 +44,10 @@ async function run(action, payload = {}) {
       handGroupId = r.session.groupId;
     if (r.ok) {
       if (action === "handJudge") message(payload.correct ? "已记正确。" : "已记错误。");
-      else if (action === "handDraw")
+      else if (action === "handDraw" || action === "pickerDraw")
         message(r.itemName ? `抽到「${r.itemName}」。` : "道具已发放。");
+      else if (action === "pickerUse" || action === "handUse")
+        message(r.itemName ? `已发动「${r.itemName}」。` : "道具已发动。");
       else if (action === "handScore") message("积分已更新。");
       else message(r.persisted === false ? "更改尚未保存，请在主窗口导出备份。" : "");
     } else message(errors[r.error] || r.error);
@@ -162,6 +167,8 @@ function render(state) {
   }
   if (!s) {
     $("lever").disabled = true;
+    $("pickerDraw").disabled = true;
+    $("pickerUse").disabled = true;
     return;
   }
   const spinning = ["rolling", "preparing", "settling"].includes(s.phase);
@@ -222,6 +229,33 @@ function render(state) {
   );
   $("customScore").querySelector("button").disabled = scoreDisabled;
   $("delta").disabled = scoreDisabled;
+  const itemsEnabled = s.itemsEnabled !== false;
+  $("pickerItemActions").hidden = !itemsEnabled;
+  const hasResult = ready && s.phase === "revealed" && !!s.result;
+  $("pickerDraw").disabled =
+    !itemsEnabled || scoreDisabled || s.result?.canDraw !== true;
+  $("pickerUse").disabled =
+    !itemsEnabled || scoreDisabled || s.result?.canUse !== true;
+  $("pickerDrawLabel").textContent = "抽取道具";
+  $("pickerDraw").title = hasResult
+    ? s.result.canDraw
+      ? "为当前小组抽取道具"
+      : s.result.drawReason || "当前不可抽取道具"
+    : "抽中后可用";
+  $("pickerUseLabel").textContent =
+    hasResult && s.result.mainItemName
+      ? `使用：${s.result.mainItemName}`
+      : "使用道具";
+  $("pickerUse").title = hasResult
+    ? s.result.useLabel || "使用主要道具"
+    : "抽中后可用";
+  $("pickerInventory").textContent = hasResult
+    ? `道具栏 ${s.result.inventoryCount || 0}/3${
+        s.result.mainItemName
+          ? ` · 主道具：${s.result.mainItemName}${s.result.mainItemCharges > 1 ? ` ×${s.result.mainItemCharges}` : ""}`
+          : ""
+      }${!s.result.canDraw && s.result.drawReason ? ` · ${s.result.drawReason}` : ""}`
+    : "道具栏 0/3";
   $("preselection").hidden = s.mode !== "two_tier";
   const activeGroups = s.groups.filter((g) => g.members > 0);
   const groupStructure = activeGroups.map((g) => `${g.id}:${g.name}`).join("\n");
@@ -327,7 +361,7 @@ function renderHand(s, busy, state) {
     busy || locked || !hand.canScore,
   );
   $("handCustomScore").querySelector("button").disabled = busy || locked || !hand.canScore;
-  $("handDelta").disabled = busy || locked;
+  $("handDelta").disabled = busy || locked || !hand.canScore;
   $("handDraw").disabled = busy || locked || !hand.canDraw;
   $("handDrawLabel").textContent = hand.itemRewarded
     ? `已获得 ${hand.itemName || "道具"}`
@@ -351,8 +385,26 @@ $("lever").addEventListener("click", () =>
 $("antiRepeat").addEventListener("change", (e) =>
   run("antiRepeat", { enabled: e.target.checked }),
 );
-$("resetPool").addEventListener("click", () => {
-  if (confirm("重置防重复奖池？已有点名历史会保留。")) run("resetPool");
+let resetPoolConfirmTimer = null;
+const resetPoolBtn = $("resetPool");
+const resetPoolDefaultLabel = resetPoolBtn.textContent || "重置奖池";
+function disarmResetPool() {
+  clearTimeout(resetPoolConfirmTimer);
+  resetPoolConfirmTimer = null;
+  delete resetPoolBtn.dataset.confirmArmed;
+  resetPoolBtn.textContent = resetPoolDefaultLabel;
+}
+resetPoolBtn.addEventListener("click", () => {
+  if (resetPoolBtn.dataset.confirmArmed === "true") {
+    disarmResetPool();
+    run("resetPool");
+    return;
+  }
+  resetPoolBtn.dataset.confirmArmed = "true";
+  resetPoolBtn.textContent = "再点确认重置";
+  message("再次点击“重置奖池”即可清空防重复记录（已有点名历史会保留）。");
+  clearTimeout(resetPoolConfirmTimer);
+  resetPoolConfirmTimer = setTimeout(disarmResetPool, 3500);
 });
 $("cancel").addEventListener("click", () => run("cancel"));
 $("customScore").addEventListener("submit", (e) => {
@@ -362,7 +414,20 @@ $("customScore").addEventListener("submit", (e) => {
     message("请输入非零安全整数。");
     return;
   }
-  run("score", { delta, resultId: current.snapshot.result.id });
+  const resultId = current?.snapshot?.result?.id;
+  if (!resultId) {
+    message("请先完成点名抽取。");
+    return;
+  }
+  run("score", { delta, resultId });
+});
+$("pickerDraw").addEventListener("click", () => {
+  const resultId = current?.snapshot?.result?.id;
+  if (resultId) run("pickerDraw", { resultId });
+});
+$("pickerUse").addEventListener("click", () => {
+  const resultId = current?.snapshot?.result?.id;
+  if (resultId) run("pickerUse", { resultId });
 });
 $("handCustomScore").addEventListener("submit", (e) => {
   e.preventDefault();

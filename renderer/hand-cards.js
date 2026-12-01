@@ -35,7 +35,17 @@ window.HandCards = (() => {
     exit?.();
   }
   async function command(action, extra = {}) {
-    if (busy || !current) return;
+    if (!current || (busy && action !== "handCancel")) return;
+    if (action === "handCancel") {
+      try {
+        await godpowerDesktop.handAction(current.id, action, {
+          groupId: current.hand.groupId,
+          selectionId: current.hand.selectionId,
+          ...extra,
+        });
+      } catch {}
+      return;
+    }
     busy = true;
     root.querySelectorAll("button,input").forEach((b) => (b.disabled = true));
     try {

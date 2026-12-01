@@ -4,8 +4,17 @@ const api = window.godpowerDesktop,
 let id = null,
   exitTimer = null,
   finishTimer = null,
+  reelTimer = null,
+  revealTimer = null,
   leaving = false,
   particlesReady = false;
+function clearDrawTimers() {
+  if (reelTimer != null && typeof clearInterval === "function")
+    clearInterval(reelTimer);
+  clearTimeout(revealTimer);
+  reelTimer = null;
+  revealTimer = null;
+}
 function setTitle(next) {
   if (document.title !== next) document.title = next;
 }
@@ -29,6 +38,7 @@ function exit() {
   if (!id || leaving) return;
   leaving = true;
   clearTimeout(exitTimer);
+  clearDrawTimers();
   api.interactive?.(id, false, null);
   stage.classList.add("leaving");
   finishTimer = setTimeout(() => api.finish(id), 680);
@@ -114,6 +124,87 @@ function presentItem(payload) {
   stage.classList.add("active", payload.effects.style);
   exitTimer = setTimeout(exit, payload.effects.duration);
 }
+function presentItemDraw(payload) {
+  const draw = payload.draw || {},
+    marx = applyTheme(payload.theme === "marx");
+  stage.dataset.mode = "itemDraw";
+  setTitle(`${marx ? "马克思的力量" : "上帝的力量"} · 道具抽取`);
+  document.getElementById("mode").textContent = "ITEM DRAW · 道具揭晓";
+  document.getElementById("group").hidden = true;
+  document.getElementById("avatarFrame").hidden = true;
+  document.getElementById("itemIcon").hidden = true;
+  document.getElementById("itemTargets").hidden = true;
+  const identity = document.getElementById("groupIdentity"),
+    groupAvatar = document.getElementById("groupAvatar"),
+    groupNameEl = document.getElementById("groupName");
+  identity.hidden = !draw.groupName;
+  groupNameEl.textContent = draw.groupName || "";
+  groupAvatar.removeAttribute("src");
+  if (draw.groupAvatarDataUrl) {
+    groupAvatar.src = draw.groupAvatarDataUrl;
+    groupAvatar.hidden = false;
+  } else {
+    groupAvatar.hidden = true;
+  }
+  groupAvatar.onerror = () => {
+    groupAvatar.hidden = true;
+    groupAvatar.removeAttribute("src");
+  };
+  const reel = document.getElementById("itemDrawReel"),
+    reelImg = document.getElementById("itemDrawReelImg"),
+    fallback = document.getElementById("itemDrawFallback"),
+    nameEl = document.getElementById("name"),
+    numberEl = document.getElementById("number");
+  reel.hidden = false;
+  reel.classList.remove?.("revealed");
+  const reduced =
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reelIcons = Array.isArray(draw.reelIcons)
+    ? draw.reelIcons.filter(Boolean)
+    : [];
+  const showVisual = (src, alt) => {
+    if (src) {
+      reelImg.src = src;
+      reelImg.alt = alt || "";
+      reelImg.hidden = false;
+      if (fallback) fallback.hidden = true;
+    } else {
+      reelImg.removeAttribute("src");
+      reelImg.hidden = true;
+      if (fallback) fallback.hidden = false;
+    }
+  };
+  const revealFinal = () => {
+    clearDrawTimers();
+    reel.classList.add("revealed");
+    showVisual(draw.icon, draw.itemName || "抽中道具");
+    nameEl.textContent = draw.itemName || "神秘道具";
+    numberEl.textContent = "已存入道具栏";
+    exitTimer = setTimeout(exit, payload.effects.duration);
+  };
+  stage.style.setProperty("--group", marx ? "#d6ad58" : "#19c8b9");
+  ensureParticles();
+  stage.classList.add("active", payload.effects.style);
+  if (reduced) {
+    revealFinal();
+    return;
+  }
+  nameEl.textContent = "道具抽取中…";
+  numberEl.textContent = "命运转盘滚动中";
+  let idx = 0;
+  showVisual(reelIcons[0] || "", "抽取中");
+  if (reelIcons.length > 1 && typeof setInterval === "function") {
+    reelTimer = setInterval(() => {
+      idx = (idx + 1) % reelIcons.length;
+      showVisual(reelIcons[idx], "抽取中");
+    }, 85);
+  }
+  revealTimer = setTimeout(() => {
+    revealTimer = null;
+    if (!leaving) revealFinal();
+  }, 900);
+}
 const escapeHtml =
   window.HandCards?.escapeHtml ||
   ((value) =>
@@ -136,6 +227,7 @@ api.onReveal((payload) => {
     }
     id = payload.id;
     clearTimeout(exitTimer);
+    clearDrawTimers();
     for (const selector of [".reveal", ".halo", "#particles", "#skip"])
       for (const node of document.querySelectorAll(selector))
         node.hidden = true;
@@ -146,6 +238,11 @@ api.onReveal((payload) => {
   id = payload.id;
   if (payload.kind === "item") {
     presentItem(payload);
+    reportSkipRegion();
+    return;
+  }
+  if (payload.kind === "itemDraw") {
+    presentItemDraw(payload);
     reportSkipRegion();
     return;
   }
@@ -218,6 +315,7 @@ window.addEventListener("keydown", (e) => {
 window.addEventListener("beforeunload", () => {
   clearTimeout(exitTimer);
   clearTimeout(finishTimer);
+  clearDrawTimers();
 });
 window.addEventListener("resize", reportSkipRegion);
 api.ready();

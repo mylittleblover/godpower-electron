@@ -816,11 +816,107 @@ h1 {
   .reveal {
     animation: none !important;
   }
+  .item-draw-reel:not([hidden]),
+  .item-draw-reel.revealed {
+    animation: none !important;
+  }
   #stage.active {
     animation-duration: 0.01ms;
   }
   #stage.leaving {
     animation-duration: 0.1s;
+  }
+}
+
+/* Fullscreen item draw reel presentation (inherits all ten EFFECT_STYLES). */
+#stage[data-mode="itemDraw"] .reveal:not([hidden]) {
+  inset: 8% 8%;
+  gap: 8px;
+}
+
+#stage[data-mode="itemDraw"] .effect-subject {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+#stage[data-mode="itemDraw"] h1 {
+  font-size: clamp(42px, 5.4vw, 92px);
+  margin: 10px 0 12px;
+}
+
+#stage[data-mode="itemDraw"] .effect-group-identity:not([hidden]) {
+  margin-top: 12px;
+}
+
+#stage[data-mode="itemDraw"] .caption {
+  margin-top: 22px;
+}
+
+.item-draw-reel:not([hidden]) {
+  width: clamp(148px, 22vh, 212px);
+  height: clamp(148px, 22vh, 212px);
+  margin: 14px auto 4px;
+  padding: 18px;
+  border-radius: 34px;
+  background: rgba(247, 243, 223, 0.16);
+  border: 4px solid #f7cd67;
+  box-shadow:
+    0 0 24px color-mix(in srgb, var(--group) 55%, transparent),
+    0 12px 30px rgba(42, 33, 24, 0.42);
+  display: grid;
+  place-items: center;
+  animation: item-draw-reel-spin 650ms linear infinite;
+}
+
+.item-draw-reel img:not([hidden]) {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 5px 12px rgba(247, 205, 103, 0.4));
+}
+
+.item-draw-fallback:not([hidden]) {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+}
+
+.item-draw-fallback svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.item-draw-reel.revealed {
+  animation: item-draw-reel-pop 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  background: #fffdf7;
+  border-color: #f7cd67;
+  box-shadow:
+    0 0 0 6px rgba(247, 205, 103, 0.28),
+    0 14px 36px rgba(42, 33, 24, 0.45);
+}
+
+@keyframes item-draw-reel-spin {
+  to {
+    transform: rotateY(360deg);
+  }
+}
+
+@keyframes item-draw-reel-pop {
+  from {
+    opacity: 0.7;
+    transform: scale(0.76);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
   }
 }
 
@@ -913,4 +1009,9 @@ h1 {
 .theme-marx #stage[data-mode="score"] h1 {
   color: var(--group);
   text-shadow: 0 4px 18px color-mix(in srgb, var(--group) 30%, transparent);
+}
+
+.theme-marx .item-draw-reel.revealed {
+  background: #fffbed;
+  border-color: #f7cd67;
 }

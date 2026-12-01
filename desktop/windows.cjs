@@ -13,6 +13,7 @@ const {
   authorize,
   sanitizeSnapshot,
   sanitizeItemFx,
+  sanitizeItemDrawFx,
   sameSaveContext,
   pickEffectStyle,
 } = require("./contracts.cjs");
@@ -409,12 +410,18 @@ class Windows {
     });
   }
   savePicker() {
-    if (this.picker && !this.picker.isDestroyed())
-      this.preferences.update(
-        this.pickerCollapsed
-          ? { iconPosition: this.picker.getBounds() }
-          : { pickerBounds: this.picker.getBounds() },
-      );
+    if (
+      !this.picker ||
+      this.picker.isDestroyed() ||
+      this.choosing ||
+      this.pickerView === "launcher"
+    )
+      return;
+    this.preferences.update(
+      this.pickerCollapsed
+        ? { iconPosition: this.picker.getBounds() }
+        : { pickerBounds: this.picker.getBounds() },
+    );
   }
   /* Outrank ordinary always-on-top players (video, PPT) without stealing focus. */
   ensurePickerLevel(reassert = false) {
@@ -483,10 +490,10 @@ class Windows {
   /* The collapsed icon is a launcher menu: picker or hand, no second taskbar window. */
   showLauncher() {
     if (!this.picker || this.picker.isDestroyed()) return;
+    this.savePicker();
     this.pickerView = "launcher";
     this.choosing = true;
     this.pickerCollapsed = true;
-    this.savePicker();
     this.picker.setMinimumSize(280, 180);
     this.picker.setResizable(false);
     // The menu opens in the icon's own place and stays inside the work area.
@@ -638,6 +645,12 @@ class Windows {
   feedbackBlocked() {
     return !!this.effect || ["preparing", "rolling", "settling"].includes(this.broker.snapshot?.phase);
   }
+  itemFeedbackBlocked() {
+    return (
+      this.effectPayload?.kind === "hand" ||
+      ["preparing", "rolling", "settling"].includes(this.broker.snapshot?.phase)
+    );
+  }
   deferFeedback(kind, payload, effects) {
     // One recent visual, never a second business command or an unbounded queue.
     const ctx = this.broker.snapshot?.saveContext;
@@ -659,6 +672,8 @@ class Windows {
     )
       return;
     if (pending.kind === "item") this.presentItemFx(pending.payload, pending.effects);
+    else if (pending.kind === "itemDraw")
+      this.presentItemDrawFx(pending.payload, pending.effects);
     else this.present(pending.payload);
   }
   present(snapshot) {
@@ -759,7 +774,7 @@ class Windows {
   presentItemFx(payload, effects) {
     if (this.quitting) return;
     if (!this.preferences.value.effectsEnabled) return;
-    if (this.feedbackBlocked()) {
+    if (this.itemFeedbackBlocked()) {
       this.deferFeedback("item", payload, effects);
       return;
     }
@@ -815,6 +830,70 @@ class Windows {
     win.loadURL(URLS.effect).catch((error) => {
       if (!win.isDestroyed()) {
         console.error("Item cinematic load failed:", error.message);
+        if (this.effect === win) this.closeEffect();
+      }
+    });
+    this.broadcast();
+  }
+  presentItemDrawFx(payload, effects) {
+    if (this.quitting) return;
+    if (!this.preferences.value.effectsEnabled) return;
+    if (this.itemFeedbackBlocked()) {
+      this.deferFeedback("itemDraw", payload, effects);
+      return;
+    }
+    this.closeEffect(false, false);
+    const display = this.targetDisplay();
+    const win = new BrowserWindow({
+      ...display.bounds,
+      transparent: true,
+      frame: false,
+      show: false,
+      focusable: false,
+      skipTaskbar: true,
+      resizable: false,
+      hasShadow: false,
+      backgroundColor: "#00000000",
+      enableLargerThanScreen: true,
+      webPreferences: this.preferencesFor("effect"),
+    });
+    this.effect = win;
+    win.webContents.on("render-process-gone", () => {
+      if (this.effect === win) this.closeEffect();
+    });
+    this.effectPayload = {
+      id: randomUUID(),
+      theme: this.broker.snapshot?.theme === "marx" ? "marx" : "classic",
+      kind: "itemDraw",
+      draw: payload,
+      effects,
+    };
+    this.secure(win, "effect");
+    win.setAlwaysOnTop(true, "screen-saver");
+    win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    win.setIgnoreMouseEvents(true, { forward: true });
+    win.on("closed", () => {
+      if (this.effect === win) {
+        this.effect = null;
+        this.effectPayload = null;
+        this.lastHandRevealKey = null;
+        this.lastHandRevealAvatar = null;
+        this.lastHandRevealIcon = null;
+        clearTimeout(this.effectTimeout);
+        clearInterval(this.effectPointerTimer);
+        this.effectPointerTimer = null;
+        this.effectInteractive = false;
+        this.escape.release();
+        this.broadcast();
+      }
+    });
+    this.effectTimeout = setTimeout(
+      () => this.closeEffect(),
+      effects.duration + 7500,
+    );
+    win.loadURL(URLS.effect).catch((error) => {
+      if (!win.isDestroyed()) {
+        console.error("Item draw cinematic load failed:", error.message);
         if (this.effect === win) this.closeEffect();
       }
     });
@@ -1106,6 +1185,20 @@ class Windows {
           : 2600,
       };
       this.presentItemFx(safe, effects);
+    });
+    ipcMain.on("gp:item-draw-effect", (event, value) => {
+      if (!this.authorized(event, "main")) return;
+      const safe = sanitizeItemDrawFx(value);
+      if (!safe) return;
+      const fx = value?.effects;
+      const effects = {
+        enabled: true,
+        style: pickEffectStyle(fx?.style),
+        duration: [1200, 1800, 2600, 3600].includes(fx?.duration)
+          ? fx.duration
+          : 2600,
+      };
+      this.presentItemDrawFx(safe, effects);
     });
     ipcMain.handle("gp:hand-card-command", async(event,message)=>{
       requireRole(event,"effect");

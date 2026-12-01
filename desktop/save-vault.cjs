@@ -446,28 +446,32 @@ class SaveVault {
     }
   }
   async requireAssets(doc) {
-    for (const id of doc.assetReferences) {
-      const file = path.join(this.root, "assets", id.slice(6) + ".json");
-      const stat = await this.statOptional(file);
-      if (!stat) {
+    const refs = doc.assetReferences;
+    if (!refs.length) return;
+    await Promise.all(
+      refs.map(async (id) => {
+        const file = path.join(this.root, "assets", id.slice(6) + ".json");
+        const stat = await this.statOptional(file);
+        if (!stat) {
+          this.verifiedAssets.delete(id);
+          fail("MISSING_ASSET", id);
+        }
+        const cached = this.verifiedAssets.get(id);
+        if (cached && sameStat(stat, cached)) return;
         this.verifiedAssets.delete(id);
-        fail("MISSING_ASSET", id);
-      }
-      const cached = this.verifiedAssets.get(id);
-      if (cached && sameStat(stat, cached)) continue;
-      this.verifiedAssets.delete(id);
-      const bytes = await this.readOptional(file);
-      if (!bytes) fail("MISSING_ASSET", id);
-      const asset = JSON.parse(bytes.toString("utf8"));
-      if (
-        asset.resourceId !== id ||
-        hash(Buffer.from(asset.dataBase64, "base64")) !== id.slice(6)
-      )
-        fail("ASSET_INTEGRITY_FAILED");
-      if (bytes.length === stat.size) {
-        this.verifiedAssets.set(id, statMeta(stat));
-      }
-    }
+        const bytes = await this.readOptional(file);
+        if (!bytes) fail("MISSING_ASSET", id);
+        const asset = JSON.parse(bytes.toString("utf8"));
+        if (
+          asset.resourceId !== id ||
+          hash(Buffer.from(asset.dataBase64, "base64")) !== id.slice(6)
+        )
+          fail("ASSET_INTEGRITY_FAILED");
+        if (bytes.length === stat.size) {
+          this.verifiedAssets.set(id, statMeta(stat));
+        }
+      }),
+    );
   }
   list() {
     return this.enqueue(
@@ -487,7 +491,10 @@ class SaveVault {
       { write: false },
     );
   }
-  importPreview(preview, { activate = false, owned = false } = {}) {
+  importPreview(
+    preview,
+    { activate = false, forceCopy = false, owned = false } = {},
+  ) {
     // Snapshot at acceptance, before the caller can mutate the message payload.
     let input;
     if (owned) {
@@ -525,7 +532,8 @@ class SaveVault {
       if (new Set(docs.map((d) => d.saveId)).size !== docs.length)
         fail("DUPLICATE_SAVE_ID");
       const index = await this.readIndex();
-      if (Object.hasOwn(index.imports, input.sourceDigest))
+      const hasPriorReceipt = Object.hasOwn(index.imports, input.sourceDigest);
+      if (hasPriorReceipt && !forceCopy)
         return {
           ok: true,
           idempotent: true,
@@ -550,10 +558,12 @@ class SaveVault {
         path.join(this.root, "sources", input.sourceDigest + ".json"),
         Buffer.from(input.sourceText),
       );
-      index.imports[input.sourceDigest] = {
-        saveIds: docs.map((d) => d.saveId),
-        createdAt: new Date().toISOString(),
-      };
+      if (!hasPriorReceipt) {
+        index.imports[input.sourceDigest] = {
+          saveIds: docs.map((d) => d.saveId),
+          createdAt: new Date().toISOString(),
+        };
+      }
       if (activate && index.activeSaveId !== docs[0].saveId) {
         index.activeSaveId = docs[0].saveId;
         index.generation++;
@@ -662,8 +672,34 @@ class SaveVault {
       await this.publish(index);
       this.recordSaveAssets(saveId, entry.contentHash, doc.assetReferences);
       await this.recordVerifiedDocument(saveId, entry);
+      void this.pruneOldRevisions(saveId, entry.contentHash);
       return { ok: true, document: doc, index };
     });
+  }
+  async pruneOldRevisions(saveId, activeHash, maxKeep = 8) {
+    try {
+      const dir = path.join(this.root, "documents", saveId);
+      const names = await fs.readdir(dir);
+      const keepFile = activeHash + ".json";
+      const candidates = names.filter(
+        (n) => n.endsWith(".json") && n !== keepFile,
+      );
+      if (candidates.length <= maxKeep) return;
+      const stamped = await Promise.all(
+        candidates.map(async (name) => {
+          const file = path.join(dir, name);
+          const stat = await this.statOptional(file);
+          return stat ? { file, mtimeMs: stat.mtimeMs } : null;
+        }),
+      );
+      const stale = stamped
+        .filter(Boolean)
+        .sort((a, b) => b.mtimeMs - a.mtimeMs)
+        .slice(maxKeep);
+      await Promise.all(
+        stale.map((item) => fs.unlink(item.file).catch(() => {})),
+      );
+    } catch (_) {}
   }
   switchActive(saveId, { expectedGeneration } = {}) {
     return this.enqueue(async () => {

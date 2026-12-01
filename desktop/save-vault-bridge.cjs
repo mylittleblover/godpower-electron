@@ -38,8 +38,16 @@ function dispatch(vault, action, args, { owned = false } = {}) {
     args.length !== arities[action]
   )
     return Promise.resolve({ ok: false, code: "INVALID_SAVE_ACTION" });
-  if (owned && ownedActions.has(action))
-    return vault[action](...args, { owned: true });
+  if (owned && ownedActions.has(action)) {
+    const nextArgs = args.slice();
+    const lastIdx = nextArgs.length - 1;
+    const opts = nextArgs[lastIdx];
+    nextArgs[lastIdx] =
+      opts && typeof opts === "object" && !Array.isArray(opts)
+        ? { ...opts, owned: true }
+        : { owned: true };
+    return vault[action](...nextArgs);
+  }
   return vault[action](...args);
 }
 module.exports = { loadSaveSchema, dispatch };

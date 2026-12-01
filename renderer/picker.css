@@ -1052,15 +1052,35 @@ body[data-collapsed="true"][data-view="launcher"] #pickerIcon {
   color: var(--text);
 }
 
-#handPane .draw-button {
+.picker-item-actions {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 2px dashed var(--border);
+}
+
+.picker-item-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 390px) {
+  .picker-item-buttons {
+    grid-template-columns: 1fr;
+  }
+}
+
+#handPane .draw-button,
+.picker-item-actions .draw-button {
   width: 100%;
+  min-width: 0;
   margin-top: 10px;
-  padding: 10px 16px;
+  padding: 10px 14px;
   border-radius: var(--radius-pill);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 7px;
   font-weight: 800;
   font-size: 13px;
   background: var(--primary);
@@ -1069,8 +1089,20 @@ body[data-collapsed="true"][data-view="launcher"] #pickerIcon {
   box-shadow: 0 4px 0 0 var(--primary-active);
 }
 
+.picker-item-actions .draw-button {
+  margin-top: 0;
+  padding: 9px 12px;
+}
+
+.picker-item-actions .draw-button > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 @media (hover: hover) and (pointer: fine) {
-  #handPane .draw-button:hover:not(:disabled) {
+  #handPane .draw-button:hover:not(:disabled),
+  .picker-item-actions .draw-button:hover:not(:disabled) {
     background: var(--primary-hover);
     border-color: var(--primary-hover);
     color: var(--surface);
@@ -1079,12 +1111,14 @@ body[data-collapsed="true"][data-view="launcher"] #pickerIcon {
   }
 }
 
-#handPane .draw-button:active:not(:disabled) {
+#handPane .draw-button:active:not(:disabled),
+.picker-item-actions .draw-button:active:not(:disabled) {
   transform: translateY(2px);
   box-shadow: 0 1px 0 0 var(--primary-active);
 }
 
-#handPane .draw-button.use-button {
+#handPane .draw-button.use-button,
+.picker-item-actions .draw-button.use-button {
   background: #fff4d2;
   border-color: #e6ba4c;
   color: var(--text);
@@ -1092,7 +1126,8 @@ body[data-collapsed="true"][data-view="launcher"] #pickerIcon {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  #handPane .draw-button.use-button:hover:not(:disabled) {
+  #handPane .draw-button.use-button:hover:not(:disabled),
+  .picker-item-actions .draw-button.use-button:hover:not(:disabled) {
     background: #ffebc0;
     border-color: #d4a030;
     color: var(--text);
@@ -1101,12 +1136,14 @@ body[data-collapsed="true"][data-view="launcher"] #pickerIcon {
   }
 }
 
-#handPane .draw-button.use-button:active:not(:disabled) {
+#handPane .draw-button.use-button:active:not(:disabled),
+.picker-item-actions .draw-button.use-button:active:not(:disabled) {
   transform: translateY(0);
   box-shadow: var(--shadow-sm);
 }
 
-#handPane .draw-button[hidden] {
+#handPane .draw-button[hidden],
+.picker-item-actions .draw-button[hidden] {
   display: none;
 }
 
@@ -1125,7 +1162,8 @@ body[data-collapsed="true"][data-view="launcher"] #pickerIcon {
   display: block;
 }
 
-#handInventory {
+#handInventory,
+#pickerInventory {
   margin: 10px 0 0;
   color: var(--muted);
   font-size: 12px;
@@ -1279,6 +1317,22 @@ body.theme-marx {
   background: #fde8e8;
   border-color: #f3bcbc;
   color: #c94444;
+}
+
+.theme-marx .picker-item-actions .draw-button.use-button,
+.theme-marx #handPane .draw-button.use-button {
+  background: #f9ebc4;
+  border-color: #d6ad58;
+  color: #43231d;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .theme-marx .picker-item-actions .draw-button.use-button:hover:not(:disabled),
+  .theme-marx #handPane .draw-button.use-button:hover:not(:disabled) {
+    background: #f5df9f;
+    border-color: #b88b35;
+    color: #43231d;
+  }
 }
 
 body.theme-marx[data-collapsed="true"] {

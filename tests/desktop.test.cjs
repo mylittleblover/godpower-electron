@@ -539,3 +539,240 @@ test("Windows caches display enumeration and invalidates on display-metrics-chan
   assert.equal(w.state().shell.displays.length, 2);
   assert.equal(displayCalls, 2);
 });
+test("pickerDraw and pickerUse commands and broker replies stay strictly bounded", async () => {
+  assert.deepEqual(validateCommand("pickerDraw", { resultId: "pick-1" }), {
+    resultId: "pick-1",
+  });
+  assert.deepEqual(validateCommand("pickerUse", { resultId: "pick-1" }), {
+    resultId: "pick-1",
+  });
+  assert.throws(() => validateCommand("pickerDraw", {}));
+  assert.throws(() =>
+    validateCommand("pickerUse", { resultId: "pick-1", extra: true }),
+  );
+  assert.throws(() =>
+    validateCommand("pickerDraw", { resultId: "x".repeat(121) }),
+  );
+  const sent = [];
+  const b = new Broker((m) => sent.push(m));
+  b.ready = true;
+  const p = command(b, 1, "pickerDraw", { resultId: "pick-1" });
+  b.reply({
+    id: sent[0].id,
+    result: {
+      ok: true,
+      persisted: true,
+      itemKey: "mushroom",
+      itemName: "超级蘑菇",
+      secret: "dropped",
+    },
+  });
+  assert.deepEqual(await p, {
+    ok: true,
+    persisted: true,
+    itemKey: "mushroom",
+    itemName: "超级蘑菇",
+  });
+  b.reset();
+});
+test("snapshot sanitizer preserves picker item metadata and enforces itemsEnabled gate", () => {
+  const base = {
+    protocolVersion: 1,
+    phase: "revealed",
+    mode: "group",
+    itemsEnabled: true,
+    groups: [{ id: 1, name: "一组", color: "#123456", members: 2, score: 5 }],
+    result: {
+      id: "pick-2",
+      mode: "group",
+      groupId: 1,
+      groupName: "一组",
+      groupNo: 1,
+      color: "#123456",
+      score: 5,
+      name: "一组",
+      number: null,
+      inventoryCount: 2,
+      canDraw: true,
+      drawReason: "",
+      canUse: true,
+      useLabel: "使用主要道具",
+      mainItemKey: "coin",
+      mainItemName: "金币",
+      mainItemCharges: 3,
+    },
+    slots: [1, 2, 5, -1, -2, -5],
+    history: [],
+  };
+  const enabled = sanitizeSnapshot(base);
+  assert.equal(enabled.itemsEnabled, true);
+  assert.equal(enabled.result.inventoryCount, 2);
+  assert.equal(enabled.result.canDraw, true);
+  assert.equal(enabled.result.canUse, true);
+  assert.equal(enabled.result.mainItemKey, "coin");
+  assert.equal(enabled.result.mainItemName, "金币");
+  assert.equal(enabled.result.mainItemCharges, 3);
+  const disabled = sanitizeSnapshot({ ...base, itemsEnabled: false });
+  assert.equal(disabled.itemsEnabled, false);
+  assert.equal(disabled.result.canDraw, false);
+  assert.equal(disabled.result.canUse, false);
+  const clamped = sanitizeSnapshot({
+    ...base,
+    result: { ...base.result, inventoryCount: 9, mainItemCharges: -4 },
+  });
+  assert.equal(clamped.result.inventoryCount, 3);
+  assert.equal(clamped.result.mainItemCharges, 0);
+});
+test("item draw cinematics sanitize local icons/reelIcons and reuse the fullscreen effect surface", () => {
+  const fs = require("node:fs");
+  const { sanitizeItemDrawFx } = require("../desktop/contracts.cjs");
+  const png = "data:image/png;base64," + Buffer.alloc(48, 2).toString("base64");
+  const webp = "data:image/webp;base64,UklGRg==";
+  const clean = sanitizeItemDrawFx({
+    groupName: "第一组",
+    groupAvatarDataUrl: webp,
+    key: "mushroom",
+    itemName: "蘑菇",
+    icon: png,
+    reelIcons: [
+      ...Array(15).fill(png),
+      "https://evil.example/x.png",
+    ],
+    extra: "drop-me",
+  });
+  assert.equal(clean.groupName, "第一组");
+  assert.equal(clean.groupAvatarDataUrl, webp);
+  assert.equal(clean.key, "mushroom");
+  assert.equal(clean.itemName, "蘑菇");
+  assert.equal(clean.icon, png);
+  assert.equal(clean.reelIcons.length, 12);
+  assert.equal(clean.extra, undefined);
+  assert.equal(sanitizeItemDrawFx(null), null);
+  assert.equal(sanitizeItemDrawFx({ groupName: "一组" }), null);
+  const windows = fs.readFileSync("desktop/windows.cjs", "utf8");
+  assert.match(windows, /ipcMain\.on\("gp:item-draw-effect"/);
+  assert.match(windows, /presentItemDrawFx\(safe, effects\)/);
+  assert.match(windows, /kind: "itemDraw"/);
+  assert.match(
+    windows,
+    /presentItemDrawFx\(payload, effects\)[\s\S]*?setAlwaysOnTop\(true, "screen-saver"\)/,
+  );
+  assert.match(fs.readFileSync("preload/desktop.cjs", "utf8"), /showItemDrawFx/);
+  assert.match(fs.readFileSync("renderer/picker.html", "utf8"), /id="pickerDraw"/);
+  assert.match(fs.readFileSync("renderer/picker.html", "utf8"), /id="pickerUse"/);
+  assert.match(fs.readFileSync("renderer/effect.js", "utf8"), /presentItemDraw/);
+  assert.match(fs.readFileSync("renderer/effect.html", "utf8"), /id="itemDrawReel"/);
+});
+test("showLauncher preserves saved iconPosition and savePicker ignores launcher bounds", () => {
+  const fs = require("node:fs");
+  const os = require("node:os");
+  const path = require("node:path");
+  const vm = require("node:vm");
+  const { createRequire } = require("node:module");
+  const winFile = path.resolve("desktop/windows.cjs");
+  const localRequire = createRequire(winFile);
+  const display = {
+    id: 1,
+    label: "Main",
+    bounds: { x: 0, y: 0, width: 1920, height: 1080 },
+    workArea: { x: 0, y: 0, width: 1920, height: 1040 },
+    scaleFactor: 1,
+  };
+  const mockElectron = {
+    app: { on() {}, getPath: () => os.tmpdir(), setAppUserModelId() {} },
+    BrowserWindow: class {},
+    dialog: {},
+    ipcMain: { on() {}, handle() {} },
+    Menu: { buildFromTemplate: () => ({}) },
+    nativeImage: { createFromPath: () => ({ isEmpty: () => true }), createEmpty: () => ({}) },
+    Tray: class {},
+    globalShortcut: { register: () => true, unregister() {} },
+    screen: {
+      on() {},
+      getAllDisplays: () => [display],
+      getPrimaryDisplay: () => display,
+    },
+  };
+  const out = { exports: {} };
+  vm.runInNewContext(fs.readFileSync(winFile, "utf8"), {
+    require: (n) => (n === "electron" ? mockElectron : localRequire(n)),
+    module: out,
+    exports: out.exports,
+    __dirname: path.dirname(winFile),
+    console,
+    process,
+    setTimeout,
+    clearTimeout,
+    setInterval,
+    clearInterval,
+  });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gp-launcher-"));
+  const w = new out.exports.Windows(dir);
+  let bounds = { x: 1820, y: 920, width: 72, height: 72 };
+  w.picker = {
+    isDestroyed: () => false,
+    getBounds: () => ({ ...bounds }),
+    setMinimumSize() {},
+    setResizable() {},
+    setBounds(next) { bounds = { ...next }; },
+    setAlwaysOnTop() {},
+    setVisibleOnAllWorkspaces() {},
+    setSkipTaskbar() {},
+    setTitle() {},
+    setIcon() {},
+    moveTop() {},
+    webContents: { isDestroyed: () => true, send() {} },
+  };
+  w.pickerCollapsed = true;
+  w.pickerView = "icon";
+  w.showLauncher();
+  assert.deepEqual(w.preferences.value.iconPosition, { x: 1820, y: 920, width: 72, height: 72 });
+  assert.notEqual(bounds.x, 1820);
+  // Subsequent bounds-change save while launcher is open must NOT overwrite iconPosition.
+  w.savePicker();
+  assert.deepEqual(w.preferences.value.iconPosition, { x: 1820, y: 920, width: 72, height: 72 });
+  w.hideLauncher();
+  assert.equal(bounds.x, 1820);
+  assert.equal(bounds.y, 920);
+  w.clearLevelTimers();
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("desktop, preload, and renderer sources contain zero patch-version markers", () => {
+  const path = require("node:path");
+  const fs = require("node:fs");
+  const allowed = new Set([
+    "validateV2",
+    "assertV2",
+    "desktop-windows-v1.json",
+    "save-library-v2",
+    "godpower_state_v1",
+    "godpower_state_v2",
+    "godpower_classroom_roster_v1",
+    "deepseek-v4.1-flash",
+    "V16",
+    "V27",
+  ]);
+  const repoRoot = path.resolve(__dirname, "..");
+  const violations = [];
+  for (const dirName of ["desktop", "preload", "renderer"]) {
+    const dirPath = path.join(repoRoot, dirName);
+    for (const name of fs.readdirSync(dirPath)) {
+      if (name === "animal-fonts.css" || !/\.(?:cjs|js|html|css)$/.test(name)) continue;
+      const abs = path.join(dirPath, name);
+      const lines = fs.readFileSync(abs, "utf8").split("\n");
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        const matches = line.match(/[A-Za-z0-9_$-]*[Vv][0-9][A-Za-z0-9_.-]*/g);
+        if (!matches) continue;
+        for (const tok of matches) {
+          if (allowed.has(tok)) continue;
+          if (tok === "v1" && /\/v1\b/.test(line)) continue;
+          if (/\bd="/.test(line) && /^\d*V\d+/.test(tok)) continue;
+          violations.push(`${dirName}/${name}:${i + 1}: forbidden version marker "${tok}"`);
+        }
+      }
+    }
+  }
+  assert.deepEqual(violations, []);
+});

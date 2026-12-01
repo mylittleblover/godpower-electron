@@ -94,6 +94,10 @@ class Broker {
       result.error = message.result.error.slice(0, 300);
     if (typeof message.result.persisted === "boolean")
       result.persisted = message.result.persisted;
+    if (typeof message.result.itemName === "string")
+      result.itemName = message.result.itemName.slice(0, 120);
+    if (typeof message.result.itemKey === "string")
+      result.itemKey = message.result.itemKey.slice(0, 40);
     return this.finish(message.id, result);
   }
   dropClient(client) {

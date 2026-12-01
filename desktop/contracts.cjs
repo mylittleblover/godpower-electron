@@ -55,6 +55,8 @@ function validateCommand(action, p = {}) {
     preselect: ["groupId"],
     resetPool: [],
     score: ["delta", "resultId"],
+    pickerDraw: ["resultId"],
+    pickerUse: ["resultId"],
     handSelect: ["groupId"],
     handJudge: ["groupId", "selectionId", "correct"],
     handScore: ["groupId", "selectionId", "delta"],
@@ -92,6 +94,9 @@ function validateCommand(action, p = {}) {
   if (action === "score") {
     integer(p.delta);
     if (!p.delta) throw Error("INVALID_SCORE");
+    text(p.resultId, 120);
+  }
+  if (action === "pickerDraw" || action === "pickerUse") {
     text(p.resultId, 120);
   }
   return Object.fromEntries(fields.map((k) => [k, p[k]]));
@@ -176,11 +181,14 @@ function sanitizeSnapshot(s) {
     score: integer(g.score),
   }));
   const groupIds = new Set(groups.map((g) => g.id));
+  const itemsEnabled = s.itemsEnabled !== false;
   let result = null;
   if (s.result) {
     const r = s.result;
     if (!groupIds.has(r.groupId) || !modes.includes(r.mode))
       throw Error("INVALID_RESULT");
+    const rawCount = Number.isSafeInteger(r.inventoryCount) ? r.inventoryCount : 0;
+    const rawCharges = Number.isSafeInteger(r.mainItemCharges) ? r.mainItemCharges : 0;
     result = {
       id: text(r.id, 120),
       mode: r.mode,
@@ -194,6 +202,14 @@ function sanitizeSnapshot(s) {
       number: r.number == null ? null : text(String(r.number), 40),
       memberName: r.memberName == null ? null : text(r.memberName),
       avatarDataUrl: avatarDataUrl(r.avatarDataUrl),
+      inventoryCount: Math.min(3, Math.max(0, rawCount)),
+      canDraw: itemsEnabled && r.canDraw === true,
+      drawReason: typeof r.drawReason === "string" ? text(r.drawReason, 80) : "",
+      canUse: itemsEnabled && r.canUse === true,
+      useLabel: typeof r.useLabel === "string" ? text(r.useLabel, 80) : "",
+      mainItemKey: typeof r.mainItemKey === "string" ? text(r.mainItemKey, 40) : "",
+      mainItemName: typeof r.mainItemName === "string" ? text(r.mainItemName, 80) : "",
+      mainItemCharges: Math.min(99, Math.max(0, rawCharges)),
     };
   }
   const effects = s.effects || {};
@@ -206,6 +222,7 @@ function sanitizeSnapshot(s) {
     protocolVersion: 1,
     saveContext,
     theme: s.theme === "marx" ? "marx" : "classic",
+    itemsEnabled,
     phase: s.phase,
     mode: s.mode,
     antiRepeat: !!s.antiRepeat,
@@ -318,12 +335,37 @@ function sanitizeItemFx(value) {
     })),
   };
 }
+function sanitizeItemDrawFx(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const name = (v, max = 80) =>
+    typeof v === "string" && v.length <= max ? v : "";
+  const key = name(value.key, 40);
+  const itemName = name(value.itemName);
+  if (!key && !itemName) return null;
+  const rawReel = Array.isArray(value.reelIcons)
+    ? value.reelIcons.slice(0, 12)
+    : [];
+  const reelIcons = [];
+  for (const entry of rawReel) {
+    const clean = iconDataUrl(entry);
+    if (clean) reelIcons.push(clean);
+  }
+  return {
+    groupName: name(value.groupName),
+    groupAvatarDataUrl: avatarDataUrl(value.groupAvatarDataUrl),
+    key,
+    itemName: itemName || key,
+    icon: iconDataUrl(value.icon),
+    reelIcons,
+  };
+}
 module.exports = {
   URLS,
   authorize,
   validateCommand,
   sanitizeSnapshot,
   sanitizeItemFx,
+  sanitizeItemDrawFx,
   sameSaveContext,
   EFFECT_STYLES,
   pickEffectStyle,

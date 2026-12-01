@@ -219,11 +219,11 @@ async function run(w, resultPath) {
         ['itemModalBackdrop','openItemWindow(1)','closeItemWindow()'],
         ['handRaiseBackdrop','openHandRaise();selectHandGroup(1)','closeHandRaise()'],
         ['batchImportModal','openBatchImportModal()','closeBatchImportModal()'],
-        ['quickPersonBackdropV218','openQuickPersonScoreV218()','closeQuickPersonScoreV218()'],
+        ['quickPersonBackdrop','openQuickPersonScore()','closeQuickPersonScore()'],
         ['settlementNameModal',"showClassroomWindow(document.getElementById('settlementNameModal'))",'closeSettlementNameModal()'],
         ['grandModalOverlay',"showClassroomWindow(document.getElementById('grandModalOverlay'))",'closeGrandSettlementModal()'],
-        ['themeDialogV21727',"void themeAlert('内部警告测试')",'closeThemeDialogV21727(false)'],
-        ['programConfirmV28',"void programConfirmV28('内部确认测试')","document.getElementById('pcCancelV28').click()"],
+        ['themeDialog',"void themeAlert('内部警告测试')",'closeThemeDialog(false)'],
+        ['programConfirm',"void programConfirm('内部确认测试')","document.getElementById('programConfirmCancel').click()"],
       ]){
         await main(open);await delay(450);
         assert.equal(await main(`(()=>{const el=document.getElementById('${id}');return !!el&&el.getClientRects().length>0&&!el.hasAttribute('data-native-detached')})()`),true,id);
