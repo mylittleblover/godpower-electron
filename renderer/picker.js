@@ -98,9 +98,15 @@ function render(state) {
   current = state;
   revision = state.revision;
   const s = state.snapshot;
+  window.GodpowerTooltips?.setEnabled?.(s?.tooltipsEnabled !== false);
   const marx = s?.theme === "marx";
   const theme = marx ? "marx" : "classic";
   if (document.body.dataset.theme !== theme) document.body.dataset.theme = theme;
+  if (
+    document.documentElement?.dataset &&
+    document.documentElement.dataset.theme !== theme
+  )
+    document.documentElement.dataset.theme = theme;
   document.body.classList.toggle("theme-marx", marx);
   const glyph = marx ? "★" : "✦";
   const pickerGlyph = $("pickerGlyph");
@@ -167,6 +173,7 @@ function render(state) {
   }
   if (!s) {
     $("lever").disabled = true;
+    $("spinAction").disabled = true;
     $("pickerDraw").disabled = true;
     $("pickerUse").disabled = true;
     return;
@@ -177,11 +184,16 @@ function render(state) {
   $("resetPool").disabled = busy || spinning;
   $("remaining").textContent = s.remaining;
   $("cancel").disabled = busy || !spinning;
-  $("lever").disabled = busy || ["preparing", "settling"].includes(s.phase);
+  const leverDisabled = busy || ["preparing", "settling"].includes(s.phase);
+  $("lever").disabled = leverDisabled;
   $("lever").setAttribute(
     "aria-label",
     s.phase === "rolling" ? "停止抽选" : "开始抽选",
   );
+  const spinAction = $("spinAction");
+  spinAction.disabled = leverDisabled;
+  spinAction.dataset.action = s.phase === "rolling" ? "stop" : "start";
+  spinAction.textContent = s.phase === "rolling" ? "停止抽选" : "开始抽选";
   $("phase").textContent = {
     idle: "准备就绪",
     preparing: "正在准备…",
@@ -379,9 +391,10 @@ function renderHand(s, busy, state) {
 modeButtons.forEach((b) =>
   b.addEventListener("click", () => run("mode", { mode: b.dataset.mode })),
 );
-$("lever").addEventListener("click", () =>
-  run(current?.snapshot?.phase === "rolling" ? "stop" : "start"),
-);
+const triggerSpin = () =>
+  run(current?.snapshot?.phase === "rolling" ? "stop" : "start");
+$("lever").addEventListener("click", triggerSpin);
+$("spinAction").addEventListener("click", triggerSpin);
 $("antiRepeat").addEventListener("change", (e) =>
   run("antiRepeat", { enabled: e.target.checked }),
 );

@@ -2,6 +2,7 @@
 const {
   app,
   BrowserWindow,
+  dialog,
   ipcMain,
   screen,
   globalShortcut,
@@ -33,6 +34,7 @@ const { SaveVault } = require("./save-vault.cjs");
 const { SaveFlush } = require("./save-flush.cjs");
 const { loadSaveSchema, dispatch: dispatchSaveVault } = require("./save-vault-bridge.cjs");
 const {skipRegion,containsCursor}=require('./effect-pointer.cjs');
+const { evaluateLessonQuitGuard } = require("./lesson-quit-guard.cjs");
 function pickerSnapshot(snapshot) {
   if (!snapshot) return null;
   const hasResultBlob =
@@ -80,7 +82,7 @@ function handRevealFingerprint(payload) {
   ].join("\0");
 }
 class Windows {
-  constructor(root, { verifiedBuild = null } = {}) {
+  constructor(root, { verifiedBuild = null, promptLessonQuit = null } = {}) {
     this.root = root;
     this.verifiedBuild = verifiedBuild;
     this.main = null;
@@ -90,6 +92,33 @@ class Windows {
     this.lastReveal = null;
     this.pendingFeedback = null;
     this.quitting = false;
+    this.forceQuitApproved = false;
+    this.promptLessonQuit =
+      typeof promptLessonQuit === "function"
+        ? promptLessonQuit
+        : () => {
+            if (!dialog || typeof dialog.showMessageBoxSync !== "function")
+              return false;
+            const options = {
+              type: "warning",
+              title: "当前课堂尚未下课",
+              message: "这节课还没有点击「下课」结算！",
+              detail:
+                "建议返回课堂点击「下课」展示本节课荣誉统计。若现在强制关闭，当前课堂进度与统计会保留在存档中，直到下次打开后点击下课。",
+              buttons: ["返回课堂（阻止关闭）", "强制关闭（保留课堂存档）"],
+              defaultId: 0,
+              cancelId: 0,
+              noLink: true,
+            };
+            const parent =
+              this.main && !this.main.isDestroyed() ? this.main : null;
+            if (parent && typeof parent.isVisible === "function" && !parent.isVisible())
+              this.showMain();
+            const choice = parent
+              ? dialog.showMessageBoxSync(parent, options)
+              : dialog.showMessageBoxSync(options);
+            return choice === 1;
+          };
     this.escape = new EscapeLease(globalShortcut);
     this.crashed = false;
     this.preferences = new WindowState(
@@ -125,6 +154,24 @@ class Windows {
     this.levelTimers = [];
     this.installIPC();
     app.on("before-quit", (event) => {
+      const decision = evaluateLessonQuitGuard({
+        lessonActive: Boolean(this.broker.snapshot?.lessonActive),
+        forceQuitApproved: this.forceQuitApproved,
+        rendererQuitFlushed: this.rendererQuitFlushed,
+        testMode: Boolean(
+          typeof process !== "undefined" && process.env?.GODPOWER_TEST_MODE,
+        ),
+        promptForceQuit: () => this.promptLessonQuit(),
+      });
+      if (!decision.allowQuit) {
+        event.preventDefault();
+        this.quitting = false;
+        this.showMain();
+        return;
+      }
+      if (decision.approveForceQuit) {
+        this.forceQuitApproved = true;
+      }
       this.quitting = true;
       this.ai?.cancelAll();
       if(!this.rendererQuitFlushed&&this.main&&!this.main.isDestroyed()&&this.broker.ready){
@@ -136,6 +183,7 @@ class Windows {
             if(result.ok){this.rendererQuitFlushed=true;app.quit();}
             else {
               this.quitting=false;
+              this.forceQuitApproved=false;
               if(this.main&&!this.main.isDestroyed())this.main.webContents.send("gp:save-flush-cancel",result);
               this.showMain();console.error("退出前保存未完成",result.error);
             }
@@ -157,6 +205,7 @@ class Windows {
           }).catch((error) => {
             this.saveQuitPending = false;
             this.quitting = false;
+            this.forceQuitApproved = false;
             console.error("等待课堂存档完成失败", error);
           });
         }

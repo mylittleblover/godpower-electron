@@ -57,8 +57,11 @@ function reportSkipRegion() {
   });
 }
 function applyTheme(marx) {
+  const theme = marx ? "marx" : "classic";
   document.body.classList.toggle("theme-marx", marx);
-  document.body.dataset.theme = marx ? "marx" : "classic";
+  document.body.dataset.theme = theme;
+  if (document.documentElement?.dataset)
+    document.documentElement.dataset.theme = theme;
   return marx;
 }
 function presentItem(payload) {
@@ -107,12 +110,22 @@ function presentItem(payload) {
   // one screen instead of scrolling.
   const columns = total <= 1 ? 1 : total <= 4 ? 2 : total <= 9 ? 3 : 4;
   box.style.setProperty("--columns", columns);
+  const outcome = (target) =>
+    target.blocked
+      ? "blocked"
+      : target.delta > 0
+        ? "positive"
+        : target.delta < 0
+          ? "negative"
+          : target.effectChanged
+            ? "status"
+            : "neutral";
   box.innerHTML =
     `<div class="item-targets-head">影响 ${total} 个小组</div>` +
     `<ul class="item-target-list">${targets
       .map(
         (target, i) =>
-          `<li style="--i:${i}">${target.avatarDataUrl ? `<img class="item-target-avatar" src="${escapeHtml(target.avatarDataUrl)}" alt="小组头像">` : ""}<strong>${escapeHtml(target.name)}</strong>` +
+          `<li style="--i:${i}" data-outcome="${outcome(target)}">${target.avatarDataUrl ? `<img class="item-target-avatar" src="${escapeHtml(target.avatarDataUrl)}" alt="小组头像">` : ""}<strong>${escapeHtml(target.name)}</strong>` +
           `<span>${escapeHtml(label(target))}</span>` +
           (target.status ? `<small>${escapeHtml(target.status)}</small>` : "") +
           `</li>`,

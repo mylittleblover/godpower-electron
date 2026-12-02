@@ -1,9 +1,9 @@
 {
   "sourceRepository": "mylittleblover/godpower-html",
   "sourceFile": "dist/godpower.html",
-  "sourceCommit": "6cbc9c7096065f57234c372783e045831f04f18d",
-  "htmlSha256": "858f329803fde05345891382bb9e8f04a9e55490d2598178141a28e3a98c98db",
-  "htmlBytes": 13901210,
+  "sourceCommit": "076ba788b9eb158150305103c9625636fc6b63fa",
+  "htmlSha256": "16cceac74c19e88979a7061a4372488b572e20ae09aa6eccfc77d4e1a9bf9960",
+  "htmlBytes": 14129168,
   "sharedAssetSources": {
     "save-schema.js": "src/domain/save-document.js"
   },
@@ -15,7 +15,7 @@
     "tooltips.css": "src/styles/components/tooltips.css"
   },
   "presentationAssets": {
-    "tooltips.js": "db50ad1739533511a8fe77904e3409c7cd49a6ad09c98b7c87a9abde8d1f3f24",
-    "tooltips.css": "4ee0e75fadde96455be8ad90fa7c4e0dffd62232e5304bae0f7ccb79846d8c77"
+    "tooltips.js": "7ac15a0346c1e858a6c9dd3e91e8237c1b614aa96c7be16ffd60eebddd65ebb8",
+    "tooltips.css": "36fb0a210b24d62dd49882c303ca77f5be58a4801516b75b119a9fc05859aabd"
   }
 }

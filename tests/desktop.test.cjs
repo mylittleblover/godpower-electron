@@ -776,3 +776,175 @@ test("desktop, preload, and renderer sources contain zero patch-version markers"
   }
   assert.deepEqual(violations, []);
 });
+
+test("sanitizeSnapshot preserves lessonActive and tooltipsEnabled with safe defaults", () => {
+  const base = {
+    protocolVersion: 1,
+    phase: "idle",
+    mode: "individual",
+    groups: [{ id: 1, name: "一组", color: "#123456", members: 2, score: 0 }],
+    slots: [1, 2, 5, -1, -2, -5],
+    history: [],
+  };
+  const defaults = sanitizeSnapshot(base);
+  assert.equal(defaults.lessonActive, false);
+  assert.equal(defaults.tooltipsEnabled, true);
+  const active = sanitizeSnapshot({
+    ...base,
+    lessonActive: true,
+    tooltipsEnabled: false,
+  });
+  assert.equal(active.lessonActive, true);
+  assert.equal(active.tooltipsEnabled, false);
+});
+
+test("evaluateLessonQuitGuard blocks unfinished class close until force-close is confirmed", () => {
+  const { evaluateLessonQuitGuard } = require("../desktop/lesson-quit-guard.cjs");
+  let prompts = 0;
+  assert.deepEqual(
+    evaluateLessonQuitGuard({
+      lessonActive: true,
+      forceQuitApproved: false,
+      rendererQuitFlushed: false,
+      testMode: false,
+      promptForceQuit: () => {
+        prompts++;
+        return false;
+      },
+    }),
+    { allowQuit: false, approveForceQuit: false },
+  );
+  assert.equal(prompts, 1);
+
+  assert.deepEqual(
+    evaluateLessonQuitGuard({
+      lessonActive: true,
+      forceQuitApproved: false,
+      rendererQuitFlushed: false,
+      testMode: false,
+      promptForceQuit: () => {
+        prompts++;
+        return true;
+      },
+    }),
+    { allowQuit: true, approveForceQuit: true },
+  );
+  assert.equal(prompts, 2);
+
+  for (const bypass of [
+    { lessonActive: false },
+    { lessonActive: true, testMode: true },
+    { lessonActive: true, forceQuitApproved: true },
+    { lessonActive: true, rendererQuitFlushed: true },
+  ]) {
+    assert.deepEqual(
+      evaluateLessonQuitGuard({
+        forceQuitApproved: false,
+        rendererQuitFlushed: false,
+        testMode: false,
+        ...bypass,
+        promptForceQuit: () => {
+          prompts++;
+          return false;
+        },
+      }),
+      { allowQuit: true, approveForceQuit: false },
+    );
+  }
+  assert.equal(prompts, 2, "bypass states must not prompt the user");
+});
+
+test("Windows before-quit blocks unfinished lesson on cancel and flushes save once on force-close", async () => {
+  const fs = require("node:fs");
+  const os = require("node:os");
+  const path = require("node:path");
+  const vm = require("node:vm");
+  const { createRequire } = require("node:module");
+  const winFile = path.resolve("desktop/windows.cjs");
+  const localRequire = createRequire(winFile);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gp-lesson-quit-"));
+  const handlers = {};
+  const sent = [];
+  let quits = 0;
+  let prevented = 0;
+  let showedMain = 0;
+  let promptCalls = 0;
+  let promptResult = false;
+  const app = {
+    getPath: () => dir,
+    on: (name, fn) => {
+      handlers[name] = fn;
+    },
+    quit: () => {
+      quits++;
+      handlers["before-quit"]({ preventDefault: () => prevented++ });
+    },
+  };
+  const mockElectron = {
+    app,
+    BrowserWindow: class {},
+    dialog: { showMessageBoxSync: () => 0 },
+    ipcMain: { on() {}, handle() {} },
+    globalShortcut: { register: () => true, unregister() {} },
+    screen: { on() {}, getAllDisplays: () => [], getPrimaryDisplay: () => ({ id: 1 }) },
+  };
+  const out = { exports: {} };
+  vm.runInNewContext(fs.readFileSync(winFile, "utf8"), {
+    require: (n) => (n === "electron" ? mockElectron : localRequire(n)),
+    module: out,
+    exports: out.exports,
+    __dirname: path.dirname(winFile),
+    console,
+    process: { ...process, env: { ...process.env, GODPOWER_TEST_MODE: "" } },
+    setTimeout,
+    clearTimeout,
+    setInterval,
+    clearInterval,
+  });
+  const { Windows } = out.exports;
+  Windows.prototype.installIPC = () => {};
+  Windows.prototype.savePicker = () => {};
+  Windows.prototype.closeEffect = () => {};
+  const w = new Windows(dir, {
+    promptLessonQuit: () => {
+      promptCalls++;
+      return promptResult;
+    },
+  });
+  w.showMain = () => {
+    showedMain++;
+  };
+  w.main = {
+    isDestroyed: () => false,
+    webContents: { send: (channel, value) => sent.push({ channel, value }) },
+  };
+  w.broker.ready = true;
+  w.broker.snapshot = { lessonActive: true };
+  try {
+    // Cancel: blocks quit, returns to main, does not flush.
+    handlers["before-quit"]({ preventDefault: () => prevented++ });
+    assert.equal(promptCalls, 1);
+    assert.equal(prevented, 1);
+    assert.equal(showedMain, 1);
+    assert.equal(w.quitting, false);
+    assert.equal(w.forceQuitApproved, false);
+    assert.equal(sent.length, 0);
+
+    // Force-close: approves once, triggers gp:save-flush, and finishes quit without re-prompting.
+    promptResult = true;
+    handlers["before-quit"]({ preventDefault: () => prevented++ });
+    assert.equal(promptCalls, 2);
+    assert.equal(w.forceQuitApproved, true);
+    assert.equal(w.quitting, true);
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].channel, "gp:save-flush");
+    w.saveFlush.reply({ id: sent[0].value.id, ok: true });
+    await new Promise(setImmediate);
+    assert.equal(quits, 1);
+    assert.equal(promptCalls, 2, "force-close confirmation must not re-prompt after flush");
+  } finally {
+    await w.saveFile.whenIdle();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+

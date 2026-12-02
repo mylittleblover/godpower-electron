@@ -115,14 +115,14 @@ window.HandCards = (() => {
     const previous = document.getElementById("handCardScore")?.value || "";
     let cards = "";
     if (phase === "JUDGE")
-      cards = `<button data-hand-command="correct" class="positive">${icon("yes")}<strong>回答正确</strong><span>记录并选择奖励</span></button><button data-hand-command="wrong" class="negative">${icon("no")}<strong>回答错误</strong><span>记录勇敢参与</span></button>`;
+      cards = `<button data-hand-command="correct" class="positive pattern-app-green"><i class="hand-card-crest" aria-hidden="true">${icon("yes")}</i><strong>回答正确</strong><span>记录并选择奖励</span></button><button data-hand-command="wrong" class="negative pattern-app-red"><i class="hand-card-crest" aria-hidden="true">${icon("no")}</i><strong>回答错误</strong><span>记录勇敢参与</span></button>`;
     if (phase === "REWARD_CHOICE")
-      cards = `<button data-hand-choice="score" class="positive" ${hand.canScore ? "" : "disabled"}>${icon("score")}<strong>我要加分</strong><span>预设或自由输入</span></button><button data-hand-command="draw" ${hand.canDraw ? "" : "disabled"}>${icon("draw")}<strong>我要抽道具</strong><span>${hand.canDraw ? "本次正式抽取" : "当前状态不可抽取"}</span></button><button data-hand-command="use" ${hand.canUse ? "" : "disabled"}>${icon("use")}<strong>我要用道具</strong><span>${E(hand.mainItemName || "暂无可用道具")}</span></button>`;
+      cards = `<button data-hand-choice="score" class="positive pattern-app-yellow" ${hand.canScore ? "" : "disabled"}><i class="hand-card-crest" aria-hidden="true">${icon("score")}</i><strong>我要加分</strong><span>预设或自由输入</span></button><button data-hand-command="draw" class="pattern-app-teal" ${hand.canDraw ? "" : "disabled"}><i class="hand-card-crest" aria-hidden="true">${icon("draw")}</i><strong>我要抽道具</strong><span>${hand.canDraw ? "本次正式抽取" : "当前状态不可抽取"}</span></button><button data-hand-command="use" class="pattern-app-green" ${hand.canUse ? "" : "disabled"}><i class="hand-card-crest" aria-hidden="true">${icon("use")}</i><strong>我要用道具</strong><span>${E(hand.mainItemName || "暂无可用道具")}</span></button>`;
     if (phase === "SCORE")
       cards = current.slots
         .map(
           (n) =>
-            `<button data-hand-delta="${n}" class="${n > 0 ? "positive" : "negative"}"><strong>${n > 0 ? "+" : ""}${n}</strong><span>分</span></button>`,
+            `<button data-hand-delta="${n}" class="${n > 0 ? "positive pattern-app-green" : "negative pattern-app-red"}"><strong>${n > 0 ? "+" : ""}${n}</strong><span>分</span></button>`,
         )
         .join("");
     if (phase === "DRAW")

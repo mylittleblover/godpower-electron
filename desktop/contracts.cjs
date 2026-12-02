@@ -223,6 +223,8 @@ function sanitizeSnapshot(s) {
     saveContext,
     theme: s.theme === "marx" ? "marx" : "classic",
     itemsEnabled,
+    tooltipsEnabled: s.tooltipsEnabled !== false,
+    lessonActive: Boolean(s.lessonActive),
     phase: s.phase,
     mode: s.mode,
     antiRepeat: !!s.antiRepeat,

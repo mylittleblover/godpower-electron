@@ -8,10 +8,10 @@
   max-height: calc(100vh - 16px);
   overflow: hidden;
   padding: 7px 13px;
-  border: 2px solid var(--animal-border-color-strong);
+  border: 2px solid var(--animal-border-color-strong, #c4b89e);
   border-radius: 16px;
-  background: var(--animal-bg-color-content);
-  color: var(--animal-text-color-body);
+  background: var(--animal-bg-color-content, rgb(247, 243, 223));
+  color: var(--animal-text-color-body, #725d42);
   box-shadow: var(--animal-shadow-base);
   font-family: var(--animal-font-family);
   font-size: 13px;
@@ -21,22 +21,48 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   opacity: 1;
-  transition: opacity var(--animal-motion-duration-fast)
-    var(--animal-motion-ease);
+  transform: scale(1);
+  transform-origin: top center;
+  transition:
+    opacity 125ms var(--ease-out),
+    transform 125ms var(--ease-out);
+}
+
+.gp-hover-tooltip[data-placement="top"] {
+  transform-origin: bottom center;
+}
+
+.gp-hover-tooltip[data-placement="bottom"] {
+  transform-origin: top center;
+}
+
+.gp-hover-tooltip[data-delayed="true"] {
+  transition-delay: 240ms;
+}
+
+.gp-hover-tooltip[data-instant="true"] {
+  transition-duration: 0ms;
+  transition-delay: 0ms;
 }
 
 .gp-hover-tooltip[hidden] {
   display: none !important;
 }
 
+html[data-tooltips-disabled="1"] .gp-hover-tooltip {
+  display: none;
+}
+
 @starting-style {
   .gp-hover-tooltip {
     opacity: 0;
+    transform: scale(0.96);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .gp-hover-tooltip {
     transition: none;
+    transform: none;
   }
 }

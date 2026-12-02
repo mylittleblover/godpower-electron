@@ -3,12 +3,23 @@
   "use strict";
   if (window.GodpowerTooltips) return;
   const id = "godpower-hover-tooltip";
+  const SHOW_DELAY_MS = 240;
+  const INSTANT_WINDOW_MS = 380;
+  let enabled =
+    typeof state !== "undefined" && state?.tooltipsEnabled === false
+      ? false
+      : true;
   let pointerOwner = null;
   let focusOwner = null;
   let active = null;
   let tooltip = null;
   let positionFrame = null;
+  let lastDismissTime = 0;
   const titleObserver = new MutationObserver(refreshTitle);
+
+  if (document.documentElement) {
+    document.documentElement.dataset.tooltipsDisabled = enabled ? "" : "1";
+  }
 
   function titleOwner(target) {
     return target instanceof Element ? target.closest("[title]") : null;
@@ -34,6 +45,7 @@
   }
 
   function removeDescription(owner) {
+    if (!active || !active.describedWithTooltip) return;
     const current = owner.getAttribute("aria-describedby");
     if (current === active.describedWithTooltip) {
       if (active.describedBy === null)
@@ -65,12 +77,28 @@
     });
   }
 
+  function wasActiveVisible(entry) {
+    if (!entry || entry.dismissed || !enabled) return false;
+    return (
+      entry.instant ||
+      entry.fromFocus ||
+      Date.now() - entry.enteredAt >= SHOW_DELAY_MS
+    );
+  }
+
   function dismiss() {
     if (!active) return;
     clearTimeout(active.timer);
     cancelScheduledPosition();
+    if (wasActiveVisible(active)) {
+      lastDismissTime = Date.now();
+    }
     active.dismissed = true;
-    if (tooltip) tooltip.hidden = true;
+    if (tooltip) {
+      tooltip.hidden = true;
+      delete tooltip.dataset.instant;
+      delete tooltip.dataset.delayed;
+    }
     removeDescription(active.owner);
   }
 
@@ -100,6 +128,7 @@
       margin,
       Math.min(preferredTop, window.innerHeight - height - margin),
     );
+    tooltip.dataset.placement = preferredTop < rect.top ? "top" : "bottom";
     tooltip.style.left = `${left}px`;
     tooltip.style.top = `${top}px`;
   }
@@ -124,7 +153,7 @@
       active.owner.setAttribute("aria-label", active.temporaryLabel);
     }
     suppressTitle();
-    if (!active.dismissed) {
+    if (!active.dismissed && enabled && tooltip) {
       tooltip.textContent = active.savedTitle || "";
       if (!active.savedTitle) dismiss();
       else position();
@@ -152,16 +181,23 @@
   function reconcile() {
     const owner = pointerOwner || focusOwner;
     if (active?.owner === owner) return;
+    const prevWasVisible = wasActiveVisible(active);
+    const prevHadBubble = Boolean(tooltip && !tooltip.hidden);
     release();
     if (!owner || !owner.getAttribute("title")) return;
-    const bubble = getTooltip();
+    const now = Date.now();
+    const fromFocus = owner === focusOwner && owner !== pointerOwner;
     active = {
       owner,
       savedTitle: owner.getAttribute("title"),
       describedBy: owner.getAttribute("aria-describedby"),
+      describedWithTooltip: null,
       dismissed: false,
       timer: null,
       temporaryLabel: null,
+      enteredAt: now,
+      fromFocus,
+      instant: false,
     };
     // Empty icon buttons can derive their accessible name entirely from title.
     // Preserve that name until the title is restored, without replacing text names.
@@ -175,8 +211,34 @@
       active.temporaryLabel = active.savedTitle;
       owner.setAttribute("aria-label", active.temporaryLabel);
     }
-    bubble.textContent = active.savedTitle;
+    // Always suppress native browser title popups, even when custom tooltips are disabled.
     suppressTitle();
+    if (!enabled) {
+      active.dismissed = true;
+      if (tooltip) tooltip.hidden = true;
+      return;
+    }
+    const bubble = getTooltip();
+    const isInstant =
+      !fromFocus &&
+      (prevWasVisible ||
+        (lastDismissTime > 0 && now - lastDismissTime < INSTANT_WINDOW_MS));
+    active.instant = isInstant;
+    if (isInstant) {
+      bubble.dataset.instant = "true";
+      delete bubble.dataset.delayed;
+    } else if (fromFocus) {
+      delete bubble.dataset.instant;
+      delete bubble.dataset.delayed;
+    } else {
+      delete bubble.dataset.instant;
+      bubble.dataset.delayed = "true";
+      if (prevHadBubble) {
+        // Flush hidden state so @starting-style restarts cleanly on cold hover.
+        void bubble.offsetWidth;
+      }
+    }
+    bubble.textContent = active.savedTitle;
     active.describedWithTooltip = `${active.describedBy ? `${active.describedBy} ` : ""}${id}`;
     owner.setAttribute("aria-describedby", active.describedWithTooltip);
     bubble.hidden = false;
@@ -188,6 +250,31 @@
     release();
     pointerOwner = null;
     focusOwner = null;
+  }
+
+  function setEnabled(flag) {
+    const next = Boolean(flag);
+    const changed = next !== enabled;
+    enabled = next;
+    if (document.documentElement) {
+      document.documentElement.dataset.tooltipsDisabled = enabled ? "" : "1";
+    }
+    if (!enabled) {
+      lastDismissTime = 0;
+      cancel();
+    }
+    if (changed && typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("godpower:tooltips-changed", {
+          detail: { enabled },
+        }),
+      );
+    }
+    return enabled;
+  }
+
+  function isEnabled() {
+    return enabled;
   }
 
   document.addEventListener("pointerover", (event) => {
@@ -216,7 +303,10 @@
   });
   document.addEventListener("click", dismiss, true);
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") dismiss();
+    if (event.key === "Escape") {
+      lastDismissTime = 0;
+      dismiss();
+    }
   });
   window.addEventListener("blur", cancel);
   window.addEventListener("resize", schedulePosition, { passive: true });
@@ -235,5 +325,11 @@
     },
     { capture: true, passive: true },
   );
-  window.GodpowerTooltips = { dismiss, cancel, reset: cancel };
+  window.GodpowerTooltips = {
+    dismiss,
+    cancel,
+    reset: cancel,
+    setEnabled,
+    isEnabled,
+  };
 })();

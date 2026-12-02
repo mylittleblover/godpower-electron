@@ -35,6 +35,7 @@
         <button id="collapse" aria-label="收起浮窗" title="收起浮窗"><svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="#2A2A2A" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M37.44 10.56 L21.17 26.83" stroke="#2A2A2A" stroke-width="4" fill="none"/><path d="M11.27 36.73 L14.81 20.46 L27.54 33.19 Z" fill="#E76F51"/></svg></button>
       </div>
     </header>
+    <div class="titlebar-divider squiggle" aria-hidden="true"></div>
     <main>
       <nav aria-label="抽选模式" class="modes" id="modes">
         <button data-mode="individual">全班学生</button
@@ -71,7 +72,10 @@
             <span></span><i></i>
           </button>
           <p id="resultGroup">让每一次回答都有闪光时刻</p>
-          <span id="phase" class="phase">准备就绪</span>
+          <div class="machine-controls">
+            <span id="phase" class="phase">准备就绪</span>
+            <button id="spinAction" class="spin-cta" type="button" data-action="start">开始抽选</button>
+          </div>
         </section>
         <div class="pool-row">
           <label><input id="antiRepeat" type="checkbox" />防重复</label
@@ -113,7 +117,7 @@
             <p id="pickerInventory">道具栏 0/3</p>
           </div>
         </section>
-        <details>
+        <details class="history-panel">
           <summary>最近点名记录 <span id="historyCount"></span></summary>
           <ol id="history"></ol>
         </details>

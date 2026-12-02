@@ -1,6 +1,6 @@
 .hand-cards:not([hidden]) {
   position: absolute;
-  inset: 14% 12%;
+  inset: 12% 11%;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -11,15 +11,17 @@
   --radius-md: 18px;
   --radius-lg: 20px;
   --radius-pill: 50px;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease: cubic-bezier(0.4, 0, 0.2, 1);
   --hand-primary: #19c8b9;
   --hand-primary-hover: #3dd4c6;
   --hand-primary-active: #11a89b;
   --hand-text: #794f27;
+  --hand-body: #725d42;
   --hand-muted: #8a7b66;
   --hand-border: #e2d6bd;
   --hand-surface: #fffdf7;
-  --hand-cream: #f7f3df;
+  --hand-cream: rgb(247, 243, 223);
   --hand-focus: #ffcc00;
 }
 
@@ -39,7 +41,7 @@
 .hand-cards h1 {
   font-size: 40px;
   font-weight: 900;
-  margin: 6px 0 0;
+  margin: 8px 0 0;
   overflow-wrap: anywhere;
   line-height: 1.2;
   min-width: 0;
@@ -51,16 +53,32 @@
   font-size: 26px;
 }
 
+/* Folded-tag Animal Island eyebrow badge */
 .hand-cards small {
-  display: inline-block;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
   font-size: 14px;
   font-weight: 800;
   letter-spacing: 0.14em;
-  color: #f7cd67;
-  padding: 4px 14px;
-  border-radius: var(--radius-pill);
-  background: rgba(247, 243, 223, 0.14);
-  border: 1.5px solid rgba(247, 205, 103, 0.42);
+  color: #794f27;
+  padding: 5px 20px 5px 16px;
+  border-radius: 14px 14px 4px 14px;
+  background: var(--hand-cream);
+  border: 2px solid #f7cd67;
+  overflow: hidden;
+}
+
+.hand-cards small::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 0;
+  height: 0;
+  border-style: solid;
+  border-width: 0 0 10px 10px;
+  border-color: transparent transparent #d4a030 transparent;
 }
 
 .hand-cards button {
@@ -74,34 +92,35 @@
   cursor: pointer;
   box-shadow: none;
   transition:
-    transform 0.25s var(--ease),
-    background-color 0.2s var(--ease),
-    border-color 0.2s var(--ease),
-    color 0.2s var(--ease),
-    box-shadow 0.2s var(--ease);
+    transform 160ms var(--ease-out),
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out),
+    color 160ms var(--ease-out),
+    box-shadow 140ms var(--ease-out);
 }
 
+/* Primary Cream 3D pixel-stack Exit Pill (matches Animal Island btn-primary) */
 .hand-cards header button {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 18px;
+  padding: 11px 20px;
   border-radius: var(--radius-pill);
-  background: var(--hand-cream);
-  border: 2px solid #d4c4a8;
+  background: #f8f8f0;
+  border: 2px solid #f8f8f0;
   color: var(--hand-text);
-  font-weight: 700;
-  box-shadow: 0 4px 0 0 #bdaea0;
+  font-weight: 800;
+  box-shadow: 0 5px 0 0 #bdaea0;
   flex-shrink: 0;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .hand-cards header button:hover:not(:disabled) {
-    background: var(--hand-surface);
-    border-color: var(--hand-primary);
+    background: #fffdf7;
+    border-color: #fffdf7;
     color: var(--hand-primary-active);
     transform: translateY(-1px);
-    box-shadow: 0 5px 0 0 #bdaea0;
+    box-shadow: 0 6px 0 0 #bdaea0;
   }
 }
 
@@ -133,80 +152,171 @@
 }
 
 .native-hand-cards.six button {
-  min-height: 140px;
-  gap: 10px;
+  min-height: 142px;
+  gap: 8px;
 }
 
+/* Animal Island Stationery Cards: plump 20px radius, zero box-shadow, lift -2px on hover */
 .native-hand-cards button {
-  min-height: 256px;
+  position: relative;
+  min-height: 268px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 20px;
-  background: var(--hand-cream);
+  gap: 16px;
+  padding: 24px 20px;
+  background-color: var(--hand-cream);
   border: 2px solid var(--hand-border);
   border-radius: var(--radius-lg);
   color: var(--hand-text);
   box-shadow: none;
+  overflow: hidden;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .native-hand-cards button:hover:not(:disabled) {
-    background: var(--hand-surface);
-    border-color: var(--hand-primary);
     transform: translateY(-2px);
+  }
+  .native-hand-cards button:hover:not(:disabled) .hand-card-crest {
+    transform: scale(1.05) rotate(-2deg);
   }
 }
 
 .native-hand-cards button:active:not(:disabled) {
-  transform: translateY(0);
+  transform: scale(0.97);
+}
+
+/* Organic badge crest medallion behind each card icon */
+.hand-card-crest {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  border-radius: 30px;
+  background: rgba(255, 253, 247, 0.92);
+  border: 2px dashed currentColor;
+  font-style: normal;
+  flex-shrink: 0;
+  transition: transform 180ms var(--ease-out);
 }
 
 .native-hand-cards svg {
-  width: 64px;
-  height: 64px;
+  width: 58px;
+  height: 58px;
   display: block;
   flex-shrink: 0;
 }
 
 .native-hand-cards strong {
-  font-size: 36px;
+  font-size: 34px;
   font-weight: 900;
   letter-spacing: 0.02em;
+  line-height: 1.15;
 }
 
 .native-hand-cards span {
   font-size: 16px;
-  font-weight: 600;
-  color: var(--hand-muted);
+  font-weight: 700;
+  padding: 5px 16px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 253, 247, 0.72);
+  color: inherit;
 }
 
-.hand-cards .positive {
-  color: #5a9e1e;
-  background: #f5fae9;
-  border-color: #a9d977;
+/* Dual-layer pastel polka-dot Animal Island stationery patterns */
+.native-hand-cards .pattern-app-green,
+.hand-cards .positive.pattern-app-green {
+  background-color: #e8f5e8;
+  background-image:
+    radial-gradient(circle, rgba(138, 198, 138, 0.24) 1.6px, transparent 1.6px),
+    radial-gradient(circle, rgba(180, 220, 180, 0.16) 1.1px, transparent 1.1px);
+  background-size:
+    28px 28px,
+    14px 14px;
+  background-position:
+    0 0,
+    7px 7px;
+  border-color: #8ac68a;
+  color: #3a6b3a;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .native-hand-cards .positive:hover:not(:disabled) {
-    background: #ecf6d8;
+  .native-hand-cards .pattern-app-green:hover:not(:disabled) {
+    background-color: #def1de;
     border-color: #6fba2c;
-    color: #498216;
+    color: #2d592d;
   }
 }
 
-.hand-cards .negative {
-  color: #c94444;
-  background: #fde8e8;
-  border-color: #f1b3b3;
+.native-hand-cards .pattern-app-red,
+.hand-cards .negative.pattern-app-red {
+  background-color: #ffe8e8;
+  background-image:
+    radial-gradient(circle, rgba(252, 115, 109, 0.24) 1.6px, transparent 1.6px),
+    radial-gradient(circle, rgba(255, 160, 155, 0.16) 1.1px, transparent 1.1px);
+  background-size:
+    28px 28px,
+    14px 14px;
+  background-position:
+    0 0,
+    7px 7px;
+  border-color: #fc736d;
+  color: #9a3a3a;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .native-hand-cards .negative:hover:not(:disabled) {
-    background: #fad7d7;
+  .native-hand-cards .pattern-app-red:hover:not(:disabled) {
+    background-color: #ffdcdc;
     border-color: #e05a5a;
-    color: #a83232;
+    color: #872c2c;
+  }
+}
+
+.native-hand-cards .pattern-app-yellow,
+.hand-cards .positive.pattern-app-yellow {
+  background-color: #fff8e0;
+  background-image:
+    radial-gradient(circle, rgba(247, 205, 103, 0.26) 1.6px, transparent 1.6px),
+    radial-gradient(circle, rgba(255, 230, 160, 0.18) 1.1px, transparent 1.1px);
+  background-size:
+    28px 28px,
+    14px 14px;
+  background-position:
+    0 0,
+    7px 7px;
+  border-color: #f7cd67;
+  color: #7a6528;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .native-hand-cards .pattern-app-yellow:hover:not(:disabled) {
+    background-color: #fff2cc;
+    border-color: #d4a030;
+    color: #634f1c;
+  }
+}
+
+.native-hand-cards .pattern-app-teal {
+  background-color: #e8faf5;
+  background-image:
+    radial-gradient(circle, rgba(130, 213, 187, 0.26) 1.6px, transparent 1.6px),
+    radial-gradient(circle, rgba(170, 235, 210, 0.18) 1.1px, transparent 1.1px);
+  background-size:
+    28px 28px,
+    14px 14px;
+  background-position:
+    0 0,
+    7px 7px;
+  border-color: #82d5bb;
+  color: #2a6b5a;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .native-hand-cards .pattern-app-teal:hover:not(:disabled) {
+    background-color: #daf5ed;
+    border-color: #19c8b9;
+    color: #1e5648;
   }
 }
 
@@ -214,9 +324,14 @@
   opacity: 0.48;
   cursor: not-allowed;
   transform: none;
+  box-shadow: none;
 }
 
-.hand-cards button:focus-visible,
+.hand-cards button:focus-visible {
+  outline: 3px solid var(--hand-primary);
+  outline-offset: 4px;
+}
+
 .hand-cards input:focus-visible {
   outline: 3px solid var(--hand-focus);
   outline-offset: 4px;
@@ -246,14 +361,15 @@
   color: var(--hand-text);
   font-size: 18px;
   font-weight: 700;
+  box-shadow: none;
   transition:
-    border-color 0.2s var(--ease),
-    box-shadow 0.2s var(--ease);
+    border-color 160ms var(--ease-out),
+    box-shadow 160ms var(--ease-out);
 }
 
 .hand-cards input:focus {
   border-color: #e0b800;
-  box-shadow: 0 0 0 4px rgba(255, 204, 0, 0.22);
+  box-shadow: 0 0 0 4px rgba(255, 204, 0, 0.24);
 }
 
 .hand-cards form button {
@@ -263,6 +379,7 @@
   font-weight: 800;
 }
 
+/* Primary Confirm CTA: true 3D pixel-stack shadow */
 .hand-cards form button[type="submit"] {
   background: #6fba2c;
   border-color: #6fba2c;
@@ -285,6 +402,7 @@
   box-shadow: 0 1px 0 0 #5a9e1e;
 }
 
+/* Secondary back pill: soft elevation only + scale(0.97) press */
 .hand-cards form button[data-hand-choice="back"] {
   background: var(--hand-cream);
   border-color: #d4c4a8;
@@ -300,6 +418,11 @@
     transform: translateY(-1px);
     box-shadow: 0 3px 10px 0 rgba(61, 52, 40, 0.14);
   }
+}
+
+.hand-cards form button[data-hand-choice="back"]:active:not(:disabled) {
+  transform: scale(0.97);
+  box-shadow: 0 2px 4px 0 rgba(61, 52, 40, 0.08);
 }
 
 .hand-cards > p {
@@ -331,7 +454,7 @@
   width: 148px;
   height: 148px;
   border-radius: 32px;
-  background: rgba(247, 243, 223, 0.16);
+  background: rgba(247, 243, 223, 0.18);
   border: 3px solid #f7cd67;
   display: grid;
   place-items: center;
@@ -353,8 +476,8 @@
   animation: none;
   background: #f7f3df;
   border-color: #f7cd67;
-  transform: scale(1.08);
-  transition: transform 0.35s var(--ease);
+  transform: scale(1.06);
+  transition: transform 240ms var(--ease-out);
 }
 
 @keyframes native-hand-reel-spin {
@@ -363,47 +486,35 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .native-hand-reel {
-    animation: none;
-  }
-  .hand-cards button {
-    transition: none;
-  }
-}
-
-.hand-cards[data-motion="off"] .native-hand-reel {
-  animation: none;
-}
-
-.theme-marx .hand-cards {
-  --hand-primary: #a52225;
-  --hand-primary-hover: #be2d31;
-  --hand-primary-active: #7a1618;
-  --hand-text: #43231d;
-  --hand-muted: #795d48;
-  --hand-border: #d6ad58;
-  --hand-surface: #fffbed;
-  --hand-cream: #f7f0dc;
-  --hand-focus: #f7cd67;
-}
-
+/* Emil Kowalski entry: scale(0.95) + opacity 0 using --ease-out + non-uniform stagger */
 .native-hand-cards > button {
-  animation: native-hand-card-enter 0.25s var(--ease) both;
+  animation: native-hand-card-enter 240ms var(--ease-out) both;
 }
 
 .native-hand-cards > button:nth-child(2) {
-  animation-delay: 35ms;
+  animation-delay: 40ms;
 }
 
 .native-hand-cards > button:nth-child(3) {
-  animation-delay: 70ms;
+  animation-delay: 75ms;
+}
+
+.native-hand-cards > button:nth-child(4) {
+  animation-delay: 105ms;
+}
+
+.native-hand-cards > button:nth-child(5) {
+  animation-delay: 130ms;
+}
+
+.native-hand-cards > button:nth-child(6) {
+  animation-delay: 155ms;
 }
 
 @keyframes native-hand-card-enter {
   from {
     opacity: 0;
-    transform: translateY(14px) scale(0.97);
+    transform: translateY(10px) scale(0.95);
   }
   to {
     opacity: 1;
@@ -411,14 +522,9 @@
   }
 }
 
-.hand-cards[data-motion="off"] .native-hand-cards > button {
+.hand-cards[data-motion="off"] .native-hand-cards > button,
+.hand-cards[data-motion="off"] .native-hand-reel {
   animation: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .native-hand-cards > button {
-    animation: none;
-  }
 }
 
 .hand-group-avatar {
@@ -428,4 +534,86 @@
   border-radius: 24px;
   border: 3px solid #f7f3df;
   box-shadow: 0 8px 24px rgba(42, 33, 24, 0.36);
+}
+
+/* Marx theme parity (both .theme-marx and [data-theme="marx"]) */
+.theme-marx .hand-cards,
+body[data-theme="marx"] .hand-cards {
+  --hand-primary: #a52225;
+  --hand-primary-hover: #be2d31;
+  --hand-primary-active: #7a1618;
+  --hand-text: #43231d;
+  --hand-body: #5b3a2e;
+  --hand-muted: #795d48;
+  --hand-border: #d6ad58;
+  --hand-surface: #fffbed;
+  --hand-cream: #f7f0dc;
+  --hand-focus: #f7cd67;
+}
+
+.theme-marx .hand-cards small,
+body[data-theme="marx"] .hand-cards small {
+  background: #fffbed;
+  border-color: #f7cd67;
+  color: #43231d;
+}
+
+.theme-marx .hand-cards header button,
+body[data-theme="marx"] .hand-cards header button {
+  background: #fffbed;
+  border-color: #f7cd67;
+  color: #43231d;
+  box-shadow: 0 5px 0 0 #b88b35;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .theme-marx .hand-cards header button:hover:not(:disabled),
+  body[data-theme="marx"] .hand-cards header button:hover:not(:disabled) {
+    background: #fffdf7;
+    border-color: #f7cd67;
+    color: #a52225;
+    box-shadow: 0 6px 0 0 #b88b35;
+  }
+}
+
+.theme-marx .hand-cards header button:active:not(:disabled),
+body[data-theme="marx"] .hand-cards header button:active:not(:disabled) {
+  box-shadow: 0 1px 0 0 #b88b35;
+}
+
+.theme-marx .hand-cards .native-hand-cards .pattern-app-teal,
+body[data-theme="marx"] .hand-cards .native-hand-cards .pattern-app-teal {
+  background-color: #f9eed2;
+  background-image:
+    radial-gradient(circle, rgba(214, 173, 88, 0.26) 1.6px, transparent 1.6px),
+    radial-gradient(circle, rgba(247, 205, 103, 0.18) 1.1px, transparent 1.1px);
+  border-color: #d6ad58;
+  color: #5b3a2e;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .theme-marx .hand-cards .native-hand-cards .pattern-app-teal:hover:not(:disabled),
+  body[data-theme="marx"] .hand-cards .native-hand-cards .pattern-app-teal:hover:not(:disabled) {
+    background-color: #f5e3b8;
+    border-color: #a52225;
+    color: #43231d;
+  }
+}
+
+.theme-marx .hand-cards button:focus-visible,
+body[data-theme="marx"] .hand-cards button:focus-visible {
+  outline-color: #f7cd67;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .native-hand-reel,
+  .native-hand-cards > button {
+    animation: none;
+  }
+  .hand-cards button,
+  .hand-card-crest,
+  .hand-cards input,
+  .native-hand-reel.revealed {
+    transition: none;
+  }
 }
