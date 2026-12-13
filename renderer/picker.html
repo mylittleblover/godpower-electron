@@ -152,6 +152,19 @@
           <p id="handInventory"></p>
         </section>
       </section>
+      <section class="picker-timer-bar" id="pickerTimerBar" aria-label="课堂快捷倒计时">
+        <div class="picker-timer-head">
+          <span class="picker-timer-label">课堂倒计时</span>
+          <strong class="picker-timer-clock" id="pickerTimerClock">00:00</strong>
+        </div>
+        <div class="picker-timer-controls">
+          <button type="button" class="timer-preset" data-timer-sec="30">30秒</button>
+          <button type="button" class="timer-preset" data-timer-sec="60">60秒</button>
+          <button type="button" class="timer-preset" data-timer-sec="120">2分钟</button>
+          <button type="button" id="pickerTimerToggle" disabled>暂停</button>
+          <button type="button" id="pickerTimerReset" disabled>清零</button>
+        </div>
+      </section>
       <details id="windowOptions">
         <summary>悬浮窗与全屏演出</summary>
         <div class="options">

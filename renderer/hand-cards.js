@@ -215,6 +215,20 @@ window.HandCards = (() => {
     }
     void command("handScore", { delta });
   });
+  function reset() {
+    clearTimeout(timer);
+    timer = null;
+    current = null;
+    localPhase = null;
+    busy = false;
+    signature = "";
+    painted = "";
+    exit = null;
+    root.hidden = true;
+    root.inert = false;
+    root.innerHTML = "";
+    delete document.body.dataset.effectKind;
+  }
   window.addEventListener("beforeunload", () => clearTimeout(timer));
-  return { render, escapeHtml: E };
+  return { render, reset, escapeHtml: E };
 })();

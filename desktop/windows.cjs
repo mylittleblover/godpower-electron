@@ -35,6 +35,11 @@ const { SaveFlush } = require("./save-flush.cjs");
 const { loadSaveSchema, dispatch: dispatchSaveVault } = require("./save-vault-bridge.cjs");
 const {skipRegion,containsCursor}=require('./effect-pointer.cjs');
 const { evaluateLessonQuitGuard } = require("./lesson-quit-guard.cjs");
+const {
+  getAutostartStatus,
+  setAutostartEnabled,
+  reconcileAutostartPath,
+} = require("./autostart.cjs");
 function pickerSnapshot(snapshot) {
   if (!snapshot) return null;
   const hasResultBlob =
@@ -82,12 +87,32 @@ function handRevealFingerprint(payload) {
   ].join("\0");
 }
 class Windows {
-  constructor(root, { verifiedBuild = null, promptLessonQuit = null } = {}) {
+  constructor(
+    root,
+    {
+      verifiedBuild = null,
+      promptLessonQuit = null,
+      autostartLaunch = false,
+      autostartHooks = null,
+    } = {},
+  ) {
     this.root = root;
     this.verifiedBuild = verifiedBuild;
+    this.autostartLaunch = Boolean(autostartLaunch);
+    this.mainRevealed = !this.autostartLaunch;
+    const proc = typeof process !== "undefined" ? process : {};
+    this.autostartHooks = autostartHooks || {
+      app,
+      execPath: proc.execPath || "",
+      env: proc.env || {},
+      platform: proc.platform || "",
+    };
     this.main = null;
     this.picker = null;
     this.effect = null;
+    this.effectPool = null;
+    this.effectPoolReady = false;
+    this.effectWarmTimer = null;
     this.revision = 0;
     this.lastReveal = null;
     this.pendingFeedback = null;
@@ -212,7 +237,12 @@ class Windows {
         return;
       }
       this.savePicker();
-      this.closeEffect();
+      if (this.effectWarmTimer && typeof clearTimeout === "function") {
+        clearTimeout(this.effectWarmTimer);
+      }
+      this.effectWarmTimer = null;
+      this.destroyEffectPool();
+      this.closeEffect(false, false, { destroy: true });
     });
     if (typeof screen?.on === "function") {
       this.displayEventsBound = true;
@@ -232,7 +262,8 @@ class Windows {
                 null,
               ),
             );
-          this.closeEffect(true, false);
+          this.destroyEffectPool();
+          this.closeEffect(true, false, { destroy: true });
           this.broadcast();
         });
     }
@@ -304,19 +335,34 @@ class Windows {
       this.ai?.cancelAll();
       this.lastReveal = null;
       this.lastShellJson = null;
-      this.closeEffect(true, false);
+      this.destroyEffectPool();
+      this.closeEffect(true, false, { destroy: true });
       this.broker.reset();
     });
     this.main.webContents.on("render-process-gone", () => {
       this.ai?.cancelAll();
       this.crashed = true;
       this.lastShellJson = null;
-      this.closeEffect(true, false);
+      this.destroyEffectPool();
+      this.closeEffect(true, false, { destroy: true });
       this.broker.reset();
     });
     this.main.once("ready-to-show", () => {
-      this.main.show();
-      this.openPicker();
+      if (this.autostartLaunch && !this.mainRevealed) {
+        if (typeof this.main.setSkipTaskbar === "function")
+          this.main.setSkipTaskbar(true);
+        if (!this.main.webContents.isDestroyed()) {
+          this.main.webContents.send("gp:main-visibility", {
+            visible: false,
+            autostartSilent: true,
+          });
+        }
+        this.openPicker();
+      } else {
+        this.main.show();
+        this.openPicker();
+      }
+      this.scheduleEffectPoolWarmup();
     });
     this.main.on("close", (event) => {
       if (!this.quitting) {
@@ -328,6 +374,7 @@ class Windows {
     this.main.on("closed", () => {
       this.main = null;
       this.lastShellJson = null;
+      this.destroyEffectPool();
       if (!this.quitting) app.quit();
     });
     this.main.loadURL(URLS.main).catch((error) => {
@@ -336,8 +383,37 @@ class Windows {
     });
     return this.main;
   }
+  getAutostartStatus() {
+    return getAutostartStatus(this.autostartHooks);
+  }
+  setAutostart(enabled) {
+    const result = setAutostartEnabled(Boolean(enabled), this.autostartHooks);
+    if (result.ok) {
+      this.preferences.update({ autoStart: result.enabled });
+    }
+    this.onAutostartChange?.(result);
+    if (
+      this.main &&
+      !this.main.isDestroyed() &&
+      !this.main.webContents.isDestroyed()
+    ) {
+      this.main.webContents.send("gp:autostart-state", result);
+    }
+    return result;
+  }
+  reconcileAutostart() {
+    const result = reconcileAutostartPath({
+      desiredEnabled: Boolean(this.preferences.value.autoStart),
+      ...this.autostartHooks,
+    });
+    this.onAutostartChange?.(result);
+    return result;
+  }
   showMain() {
     if (!this.main) return;
+    this.mainRevealed = true;
+    if (typeof this.main.setSkipTaskbar === "function")
+      this.main.setSkipTaskbar(false);
     if (this.crashed) {
       this.crashed = false;
       this.main.reload();
@@ -345,6 +421,12 @@ class Windows {
     if (this.main.isMinimized()) this.main.restore();
     this.main.show();
     this.main.focus();
+    if (!this.main.webContents.isDestroyed()) {
+      this.main.webContents.send("gp:main-visibility", {
+        visible: true,
+        autostartSilent: false,
+      });
+    }
   }
   openPicker({ expanded = false } = {}) {
     if (this.quitting) return;
@@ -725,6 +807,126 @@ class Windows {
       this.presentItemDrawFx(pending.payload, pending.effects);
     else this.present(pending.payload);
   }
+  scheduleEffectPoolWarmup() {
+    if (
+      this.quitting ||
+      !this.preferences.value.effectsEnabled ||
+      (typeof process !== "undefined" && process.env?.GODPOWER_TEST_MODE)
+    )
+      return;
+    clearTimeout(this.effectWarmTimer);
+    this.effectWarmTimer = setTimeout(() => {
+      this.effectWarmTimer = null;
+      this.warmEffectPool();
+    }, 650);
+    this.effectWarmTimer.unref?.();
+  }
+  bindEffectWindowLifecycle(win) {
+    if (win.__gpEffectBound) return;
+    win.__gpEffectBound = true;
+    win.webContents.on("render-process-gone", () => {
+      if (this.effect === win) this.closeEffect(true, true, { destroy: true });
+      if (this.effectPool === win) {
+        this.effectPool = null;
+        this.effectPoolReady = false;
+      }
+    });
+    win.on("closed", () => {
+      if (this.effectPool === win) {
+        this.effectPool = null;
+        this.effectPoolReady = false;
+      }
+      if (this.effect === win) {
+        this.effect = null;
+        this.effectPayload = null;
+        this.lastHandRevealKey = null;
+        this.lastHandRevealAvatar = null;
+        this.lastHandRevealIcon = null;
+        clearTimeout(this.effectTimeout);
+        clearInterval(this.effectPointerTimer);
+        this.effectPointerTimer = null;
+        this.effectInteractive = false;
+        this.escape.release();
+        this.broadcast();
+      }
+    });
+  }
+  createEffectWindow(display, { focusable = false } = {}) {
+    const win = new BrowserWindow({
+      ...display.bounds,
+      transparent: true,
+      frame: false,
+      show: false,
+      focusable,
+      skipTaskbar: true,
+      resizable: false,
+      hasShadow: false,
+      backgroundColor: "#00000000",
+      enableLargerThanScreen: true,
+      webPreferences: this.preferencesFor("effect"),
+    });
+    this.secure(win, "effect");
+    this.bindEffectWindowLifecycle(win);
+    return win;
+  }
+  warmEffectPool() {
+    if (
+      this.quitting ||
+      this.effectPool ||
+      this.effect ||
+      !this.preferences.value.effectsEnabled
+    )
+      return;
+    const display = this.targetDisplay();
+    const win = this.createEffectWindow(display, { focusable: false });
+    this.effectPool = win;
+    this.effectPoolReady = false;
+    win.setAlwaysOnTop(true, "screen-saver");
+    win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    win.setIgnoreMouseEvents(true, { forward: true });
+    win.loadURL(URLS.effect).catch((error) => {
+      if (!win.isDestroyed()) {
+        console.error("Effect pool warmup failed:", error.message);
+        if (this.effectPool === win) {
+          this.effectPool = null;
+          this.effectPoolReady = false;
+        }
+        win.destroy();
+      }
+    });
+  }
+  destroyEffectPool() {
+    const pool = this.effectPool;
+    this.effectPool = null;
+    this.effectPoolReady = false;
+    if (pool && !pool.isDestroyed()) pool.destroy();
+  }
+  acquireEffectWindow(display, { focusable = false } = {}) {
+    if (this.effectPool && !this.effectPool.isDestroyed()) {
+      const win = this.effectPool;
+      const ready = this.effectPoolReady;
+      this.effectPool = null;
+      this.effectPoolReady = false;
+      win.setBounds(display.bounds);
+      if (typeof win.setFocusable === "function") win.setFocusable(focusable);
+      win.setIgnoreMouseEvents(!focusable, { forward: true });
+      return { win, ready };
+    }
+    const win = this.createEffectWindow(display, { focusable });
+    return { win, ready: false };
+  }
+  deliverActiveEffect() {
+    if (!this.effect || this.effect.isDestroyed() || !this.effectPayload)
+      return;
+    if (this.effectPayload.kind === "hand") {
+      this.lastHandRevealKey = handRevealFingerprint(this.effectPayload);
+      this.lastHandRevealAvatar = this.effectPayload.hand.avatarDataUrl || "";
+      this.lastHandRevealIcon = this.effectPayload.hand.itemIcon || "";
+    }
+    this.effect.webContents.send("gp:reveal", this.effectPayload);
+    this.effect.showInactive();
+    this.escape.acquire(() => this.closeEffect());
+  }
   present(snapshot) {
     if (this.quitting) return;
     const handCard=snapshot.kind === "hand";
@@ -745,23 +947,10 @@ class Windows {
     this.closeEffect(false, false);
     const display = this.targetDisplay(),
       id = handCard ? snapshot.id : snapshot.result.id;
-    const win = new BrowserWindow({
-      ...display.bounds,
-      transparent: true,
-      frame: false,
-      show: false,
+    const { win, ready } = this.acquireEffectWindow(display, {
       focusable: handCard,
-      skipTaskbar: true,
-      resizable: false,
-      hasShadow: false,
-      backgroundColor: "#00000000",
-      enableLargerThanScreen: true,
-      webPreferences: this.preferencesFor("effect"),
     });
     this.effect = win;
-    win.webContents.on("render-process-gone", () => {
-      if (this.effect === win) this.closeEffect();
-    });
     this.effectPayload = handCard ? snapshot : {
       id,
       theme: snapshot.theme === "marx" ? "marx" : "classic",
@@ -769,38 +958,26 @@ class Windows {
       // Each reveal picks one of the ten presentations; an explicit choice wins.
       effects: { ...snapshot.effects, style: pickEffectStyle(snapshot.effects?.style) },
     };
-    this.secure(win, "effect");
     win.setAlwaysOnTop(true, "screen-saver");
     win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
     win.setIgnoreMouseEvents(!handCard, { forward: true });
-    win.on("closed", () => {
-      if (this.effect === win) {
-        this.effect = null;
-        this.effectPayload = null;
-        this.lastHandRevealKey = null;
-        this.lastHandRevealAvatar = null;
-        this.lastHandRevealIcon = null;
-        clearTimeout(this.effectTimeout);
-        clearInterval(this.effectPointerTimer);
-        this.effectPointerTimer = null;
-        this.effectInteractive = false;
-        this.escape.release();
-        this.broadcast();
-      }
-    });
     this.effectTimeout = setTimeout(
       () => this.closeEffect(),
       handCard ? 180000 : snapshot.effects.duration + 6500,
     );
-    win.loadURL(URLS.effect).catch((error) => {
-      if (!win.isDestroyed()) {
-        console.error("Effect load failed:", error.message);
-        if (this.effect === win) this.closeEffect();
-      }
-    });
+    if (ready) {
+      this.deliverActiveEffect();
+    } else {
+      win.loadURL(URLS.effect).catch((error) => {
+        if (!win.isDestroyed()) {
+          console.error("Effect load failed:", error.message);
+          if (this.effect === win) this.closeEffect(true, true, { destroy: true });
+        }
+      });
+    }
     this.broadcast();
   }
-  closeEffect(resumeFeedback = true, emit = true) {
+  closeEffect(resumeFeedback = true, emit = true, { destroy = false } = {}) {
     const hadEffect = Boolean(this.effect || this.effectPayload);
     if (this.effectPayload?.kind === "hand") this.nativeHandActive = false;
     clearTimeout(this.effectTimeout);
@@ -814,7 +991,28 @@ class Windows {
     this.effect = null;
     this.effectPayload = null;
     this.escape.release();
-    if (win && !win.isDestroyed()) win.destroy();
+    if (win && !win.isDestroyed()) {
+      const canRecycle =
+        !destroy &&
+        !this.quitting &&
+        !this.effectPool &&
+        !win.webContents.isDestroyed() &&
+        !win.webContents.isLoading();
+      if (canRecycle) {
+        try {
+          win.webContents.send("gp:effect-reset");
+          win.hide();
+          if (typeof win.setFocusable === "function") win.setFocusable(false);
+          win.setIgnoreMouseEvents(true, { forward: true });
+          this.effectPool = win;
+          this.effectPoolReady = true;
+        } catch (_) {
+          win.destroy();
+        }
+      } else {
+        win.destroy();
+      }
+    }
     if (emit && hadEffect) this.broadcast();
     if (resumeFeedback) this.flushFeedback();
   }
@@ -829,23 +1027,10 @@ class Windows {
     }
     this.closeEffect(false, false);
     const display = this.targetDisplay();
-    const win = new BrowserWindow({
-      ...display.bounds,
-      transparent: true,
-      frame: false,
-      show: false,
+    const { win, ready } = this.acquireEffectWindow(display, {
       focusable: false,
-      skipTaskbar: true,
-      resizable: false,
-      hasShadow: false,
-      backgroundColor: "#00000000",
-      enableLargerThanScreen: true,
-      webPreferences: this.preferencesFor("effect"),
     });
     this.effect = win;
-    win.webContents.on("render-process-gone", () => {
-      if (this.effect === win) this.closeEffect();
-    });
     this.effectPayload = {
       id: randomUUID(),
       theme: this.broker.snapshot?.theme === "marx" ? "marx" : "classic",
@@ -853,35 +1038,23 @@ class Windows {
       item: payload,
       effects,
     };
-    this.secure(win, "effect");
     win.setAlwaysOnTop(true, "screen-saver");
     win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
     win.setIgnoreMouseEvents(true, { forward: true });
-    win.on("closed", () => {
-      if (this.effect === win) {
-        this.effect = null;
-        this.effectPayload = null;
-        this.lastHandRevealKey = null;
-        this.lastHandRevealAvatar = null;
-        this.lastHandRevealIcon = null;
-        clearTimeout(this.effectTimeout);
-        clearInterval(this.effectPointerTimer);
-        this.effectPointerTimer = null;
-        this.effectInteractive = false;
-        this.escape.release();
-        this.broadcast();
-      }
-    });
     this.effectTimeout = setTimeout(
       () => this.closeEffect(),
       effects.duration + 6500,
     );
-    win.loadURL(URLS.effect).catch((error) => {
-      if (!win.isDestroyed()) {
-        console.error("Item cinematic load failed:", error.message);
-        if (this.effect === win) this.closeEffect();
-      }
-    });
+    if (ready) {
+      this.deliverActiveEffect();
+    } else {
+      win.loadURL(URLS.effect).catch((error) => {
+        if (!win.isDestroyed()) {
+          console.error("Item cinematic load failed:", error.message);
+          if (this.effect === win) this.closeEffect(true, true, { destroy: true });
+        }
+      });
+    }
     this.broadcast();
   }
   presentItemDrawFx(payload, effects) {
@@ -893,23 +1066,10 @@ class Windows {
     }
     this.closeEffect(false, false);
     const display = this.targetDisplay();
-    const win = new BrowserWindow({
-      ...display.bounds,
-      transparent: true,
-      frame: false,
-      show: false,
+    const { win, ready } = this.acquireEffectWindow(display, {
       focusable: false,
-      skipTaskbar: true,
-      resizable: false,
-      hasShadow: false,
-      backgroundColor: "#00000000",
-      enableLargerThanScreen: true,
-      webPreferences: this.preferencesFor("effect"),
     });
     this.effect = win;
-    win.webContents.on("render-process-gone", () => {
-      if (this.effect === win) this.closeEffect();
-    });
     this.effectPayload = {
       id: randomUUID(),
       theme: this.broker.snapshot?.theme === "marx" ? "marx" : "classic",
@@ -917,35 +1077,23 @@ class Windows {
       draw: payload,
       effects,
     };
-    this.secure(win, "effect");
     win.setAlwaysOnTop(true, "screen-saver");
     win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
     win.setIgnoreMouseEvents(true, { forward: true });
-    win.on("closed", () => {
-      if (this.effect === win) {
-        this.effect = null;
-        this.effectPayload = null;
-        this.lastHandRevealKey = null;
-        this.lastHandRevealAvatar = null;
-        this.lastHandRevealIcon = null;
-        clearTimeout(this.effectTimeout);
-        clearInterval(this.effectPointerTimer);
-        this.effectPointerTimer = null;
-        this.effectInteractive = false;
-        this.escape.release();
-        this.broadcast();
-      }
-    });
     this.effectTimeout = setTimeout(
       () => this.closeEffect(),
       effects.duration + 7500,
     );
-    win.loadURL(URLS.effect).catch((error) => {
-      if (!win.isDestroyed()) {
-        console.error("Item draw cinematic load failed:", error.message);
-        if (this.effect === win) this.closeEffect();
-      }
-    });
+    if (ready) {
+      this.deliverActiveEffect();
+    } else {
+      win.loadURL(URLS.effect).catch((error) => {
+        if (!win.isDestroyed()) {
+          console.error("Item draw cinematic load failed:", error.message);
+          if (this.effect === win) this.closeEffect(true, true, { destroy: true });
+        }
+      });
+    }
     this.broadcast();
   }
   authorized(event, role) {
@@ -1129,6 +1277,16 @@ class Windows {
       if (!existed) this.setPickerExpanded(true);
       return { ok: true };
     });
+    ipcMain.handle("gp:autostart", (event, action, value) => {
+      requireRole(event, "main");
+      if (action === "get") {
+        return { ok: true, ...this.getAutostartStatus() };
+      }
+      if (action === "set") {
+        return this.setAutostart(Boolean(value));
+      }
+      return { ok: false, error: "INVALID_AUTOSTART_ACTION" };
+    });
     ipcMain.handle("gp:get-state", (event) => {
       requireRole(event, "picker");
       return this.state();
@@ -1257,15 +1415,16 @@ class Windows {
       }catch(error){return {ok:false,error:error.message};}
     });
     ipcMain.on("gp:effect-ready", (event) => {
-      if (!this.authorized(event, "effect") || !this.effectPayload) return;
-      if (this.effectPayload.kind === "hand") {
-        this.lastHandRevealKey = handRevealFingerprint(this.effectPayload);
-        this.lastHandRevealAvatar = this.effectPayload.hand.avatarDataUrl || "";
-        this.lastHandRevealIcon = this.effectPayload.hand.itemIcon || "";
+      if (
+        this.effectPool &&
+        !this.effectPool.isDestroyed() &&
+        authorize(event, this.effectPool, URLS.effect)
+      ) {
+        this.effectPoolReady = true;
+        return;
       }
-      this.effect.webContents.send("gp:reveal", this.effectPayload);
-      this.effect.showInactive();
-      this.escape.acquire(() => this.closeEffect());
+      if (!this.authorized(event, "effect") || !this.effectPayload) return;
+      this.deliverActiveEffect();
     });
     ipcMain.on("gp:effect-finish", (event, msg) => {
       if (

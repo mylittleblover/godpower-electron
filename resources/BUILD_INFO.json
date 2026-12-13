@@ -1,9 +1,9 @@
 {
   "sourceRepository": "mylittleblover/godpower-html",
   "sourceFile": "dist/godpower.html",
-  "sourceCommit": "076ba788b9eb158150305103c9625636fc6b63fa",
-  "htmlSha256": "16cceac74c19e88979a7061a4372488b572e20ae09aa6eccfc77d4e1a9bf9960",
-  "htmlBytes": 14129168,
+  "sourceCommit": "239af65dd3a6ca553d753d7e34bf0262f54e29dd",
+  "htmlSha256": "9ef46e7f42ce4f89db1ac378bbeea6dfbf1bcef5a86f1cea9e8c819394e2d389",
+  "htmlBytes": 14273031,
   "sharedAssetSources": {
     "save-schema.js": "src/domain/save-document.js"
   },

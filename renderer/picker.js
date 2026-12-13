@@ -547,4 +547,116 @@ $("pickerIcon").addEventListener("keydown", async (e) => {
     e.preventDefault();
     const r = await api.windowAction("launcher");
     if (r.ok) setView("launcher");
-  }});
+  }
+});
+
+/* Classroom companion countdown timer inside floating picker (syncs to collapsed ball). */
+(() => {
+  const clockEl = $("pickerTimerClock");
+  const toggleBtn = $("pickerTimerToggle");
+  const resetBtn = $("pickerTimerReset");
+  const iconLabel =
+    typeof document.querySelector === "function"
+      ? document.querySelector("#pickerIcon span")
+      : null;
+  if (!clockEl || !toggleBtn || !resetBtn) return;
+
+  let remainingSec = 0;
+  let running = false;
+  let timerId = null;
+
+  function fmt(sec) {
+    const s = Math.max(0, Math.round(sec));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+  }
+
+  function chimeDone() {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      const ctx = new Ctx();
+      const now = ctx.currentTime + 0.01;
+      [783.99, 1046.5, 1318.51].forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+        gain.gain.setValueAtTime(0.0001, now + idx * 0.14);
+        gain.gain.linearRampToValueAtTime(0.14, now + idx * 0.14 + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + idx * 0.14 + 0.52);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + idx * 0.14);
+        osc.stop(now + idx * 0.14 + 0.55);
+      });
+      setTimeout(() => ctx.close?.().catch(() => {}), 1100);
+    } catch (_) {}
+  }
+
+  function paint() {
+    clockEl.textContent = fmt(remainingSec);
+    clockEl.dataset.urgent = String(running && remainingSec > 0 && remainingSec <= 10);
+    toggleBtn.disabled = remainingSec <= 0;
+    resetBtn.disabled = remainingSec <= 0 && !running;
+    toggleBtn.textContent = running ? "暂停" : "继续";
+    if (iconLabel) {
+      iconLabel.textContent =
+        running && remainingSec > 0 ? fmt(remainingSec) : "点名";
+    }
+  }
+
+  function stopInterval() {
+    if (timerId != null) {
+      clearInterval(timerId);
+      timerId = null;
+    }
+  }
+
+  function start(seconds) {
+    stopInterval();
+    remainingSec = Math.max(1, Math.round(seconds));
+    running = true;
+    paint();
+    timerId = setInterval(() => {
+      remainingSec = Math.max(0, remainingSec - 1);
+      if (remainingSec <= 0) {
+        running = false;
+        stopInterval();
+        paint();
+        chimeDone();
+        message("课堂倒计时结束！");
+        return;
+      }
+      paint();
+    }, 1000);
+  }
+
+  document.querySelectorAll("[data-timer-sec]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      start(Number(btn.dataset.timerSec) || 60);
+    });
+  });
+
+  toggleBtn.addEventListener("click", () => {
+    if (remainingSec <= 0) return;
+    if (running) {
+      running = false;
+      stopInterval();
+      paint();
+    } else {
+      start(remainingSec);
+    }
+  });
+
+  resetBtn.addEventListener("click", () => {
+    running = false;
+    remainingSec = 0;
+    stopInterval();
+    paint();
+  });
+
+  window.addEventListener("beforeunload", stopInterval);
+  paint();
+})();

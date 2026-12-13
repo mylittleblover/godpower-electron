@@ -39,6 +39,7 @@ class WindowState {
     this.value = {
       alwaysOnTop: true,
       effectsEnabled: true,
+      autoStart: false,
       displayId: null,
       pickerBounds: null,
       iconPosition: null,
@@ -57,6 +58,8 @@ class WindowState {
         this.value.alwaysOnTop = v.alwaysOnTop;
       if (typeof v.effectsEnabled === "boolean")
         this.value.effectsEnabled = v.effectsEnabled;
+      if (typeof v.autoStart === "boolean")
+        this.value.autoStart = v.autoStart;
       if (Number.isSafeInteger(v.displayId)) this.value.displayId = v.displayId;
       if (
         v.pickerBounds &&

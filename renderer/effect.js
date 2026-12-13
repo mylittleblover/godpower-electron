@@ -15,6 +15,37 @@ function clearDrawTimers() {
   reelTimer = null;
   revealTimer = null;
 }
+function resetStage() {
+  clearTimeout(exitTimer);
+  clearTimeout(finishTimer);
+  clearDrawTimers();
+  exitTimer = null;
+  finishTimer = null;
+  id = null;
+  leaving = false;
+  window.HandCards?.reset?.();
+  stage.className = "";
+  delete stage.dataset.mode;
+  for (const selector of [".reveal", ".halo", "#particles", "#skip"])
+    for (const node of document.querySelectorAll(selector))
+      node.hidden = false;
+  for (const elemId of [
+    "avatarFrame",
+    "groupIdentity",
+    "itemIcon",
+    "itemTargets",
+    "itemDrawReel",
+  ]) {
+    const el = document.getElementById(elemId);
+    if (el) el.hidden = true;
+  }
+  const groupEl = document.getElementById("group");
+  if (groupEl) groupEl.hidden = false;
+  const targets = document.getElementById("itemTargets");
+  if (targets) targets.innerHTML = "";
+  const reel = document.getElementById("itemDrawReel");
+  if (reel) reel.classList.remove("revealed");
+}
 function setTitle(next) {
   if (document.title !== next) document.title = next;
 }
@@ -331,4 +362,5 @@ window.addEventListener("beforeunload", () => {
   clearDrawTimers();
 });
 window.addEventListener("resize", reportSkipRegion);
+api.onReset?.(resetStage);
 api.ready();

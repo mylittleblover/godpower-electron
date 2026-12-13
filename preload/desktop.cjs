@@ -50,6 +50,11 @@ if (role === "main")
     saveFileSet: (value) => ipcRenderer.invoke("gp:save-file-set", value),
     saveFileReset: () => ipcRenderer.invoke("gp:save-file-reset"),
     openPicker: () => ipcRenderer.invoke("gp:open-picker"),
+    getAutostart: () => ipcRenderer.invoke("gp:autostart", "get"),
+    setAutostart: (enabled) =>
+      ipcRenderer.invoke("gp:autostart", "set", Boolean(enabled)),
+    onAutostartState: (fn) => listen("gp:autostart-state", fn),
+    onMainVisibility: (fn) => listen("gp:main-visibility", fn),
   });
 if (role === "picker") {
   let clientEpoch = null;
@@ -88,6 +93,7 @@ if (role === "effect") {
   const handPrefix="card-"+Date.now().toString(36);
   Object.assign(base, {
     onReveal: (fn) => listen("gp:reveal", fn),
+    onReset: (fn) => listen("gp:effect-reset", fn),
     handAction: (id,action,payload) => ipcRenderer.invoke("gp:hand-card-command",{id,commandId:handPrefix+"-"+(++handSequence),seq:handSequence,action,payload}),
     ready: () => ipcRenderer.send("gp:effect-ready"),
     finish: (id) => ipcRenderer.send("gp:effect-finish", { id }),

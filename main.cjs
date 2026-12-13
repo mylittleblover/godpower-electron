@@ -9,6 +9,7 @@ const {
   nativeImage,
 } = require("electron");
 const { Windows } = require("./desktop/windows.cjs");
+const { isAutostartLaunch } = require("./desktop/autostart.cjs");
 const {
   verifyHtmlWithBuffer,
   installProtocol,
@@ -51,7 +52,11 @@ else {
         require("node:fs").mkdirSync(testDocuments, { recursive: true });
         app.setPath("documents", testDocuments);
       }
-      windows = new Windows(__dirname, { verifiedBuild });
+      windows = new Windows(__dirname, {
+        verifiedBuild,
+        autostartLaunch: isAutostartLaunch(process.argv),
+      });
+      windows.reconcileAutostart();
       Menu.setApplicationMenu(
         Menu.buildFromTemplate([
           {
@@ -114,14 +119,29 @@ else {
             : initialIcon,
         );
         tray.setToolTip(`${initialBrand.title} · 课堂后台运行`);
-        tray.setContextMenu(
-          Menu.buildFromTemplate([
-            { label: "显示主窗口", click: () => windows.showMain() },
-            { label: "点名悬浮图标", click: () => windows.openPicker() },
-            { type: "separator" },
-            { label: "彻底退出", click: () => app.quit() },
-          ]),
-        );
+        const syncTrayMenu = () => {
+          const auto = windows.getAutostartStatus();
+          tray.setContextMenu(
+            Menu.buildFromTemplate([
+              { label: "显示主窗口", click: () => windows.showMain() },
+              { label: "点名悬浮图标", click: () => windows.openPicker() },
+              { type: "separator" },
+              {
+                label: "开机自动启动（静默悬浮球）",
+                type: "checkbox",
+                checked: Boolean(auto.enabled),
+                enabled: Boolean(auto.supported),
+                click: (menuItem) => {
+                  windows.setAutostart(Boolean(menuItem.checked));
+                },
+              },
+              { type: "separator" },
+              { label: "彻底退出", click: () => app.quit() },
+            ]),
+          );
+        };
+        syncTrayMenu();
+        windows.onAutostartChange = () => syncTrayMenu();
         tray.on("double-click", () => windows.showMain());
         windows.onThemeChange = (brand) => {
           const icon = getTrayIcon(brand.icon);
