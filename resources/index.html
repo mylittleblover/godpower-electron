@@ -21377,6 +21377,343 @@ html[data-theme="marx"] .gp-role-pill.is-assigned {
   }
 }
 </style>
+<style id="silky-motion-style">/* Animal Island Global Silky Motion System
+   Built strictly on GPU-composited transform & opacity properties:
+   - Zero transition: all
+   - Zero scale(0) entrances
+   - Zero ease-in UI entrances
+   - Touch-safe @media (hover: hover) and (pointer: fine) hover gating
+   - Full prefers-reduced-motion & body[data-motion] tier compliance */
+
+:root {
+  --gp-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --gp-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --gp-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --gp-ease-spring-soft: cubic-bezier(0.34, 1.32, 0.64, 1);
+  --gp-dur-press: 130ms;
+  --gp-dur-micro: 175ms;
+  --gp-dur-ui: 230ms;
+  --gp-dur-stage: 290ms;
+}
+
+/* ---------- 1. Shared Sliding Glider Indicator (Top Nav & Sub-tabs) ---------- */
+.nav-tabs {
+  position: relative;
+}
+
+.gp-sliding-glider {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 999px;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  background: var(--animal-tab-active-bg, #0cc0b5);
+  box-shadow: 0 3px 10px -2px var(--animal-tab-active-shadow, rgba(14, 148, 138, 0.36));
+  transform-origin: left top;
+  transition:
+    transform 250ms var(--gp-ease-out),
+    opacity 160ms ease;
+}
+
+html[data-theme="marx"] .gp-sliding-glider {
+  background: #c93b42;
+  box-shadow: 0 3px 10px -2px rgba(201, 59, 66, 0.36);
+}
+
+.gp-sliding-glider.is-ready {
+  opacity: 1;
+}
+
+.nav-tabs.has-glider .nav-tab {
+  position: relative;
+  z-index: 1;
+}
+
+.nav-tabs.has-glider .nav-tab.active {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+/* Settings sidebar vertical active indicator */
+.ui-settings-nav {
+  position: relative;
+}
+
+.gp-sidebar-glider {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 999px;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  background: var(--animal-tab-active-bg, #0cc0b5);
+  box-shadow: 0 3px 10px -2px var(--animal-tab-active-shadow, rgba(14, 148, 138, 0.34));
+  transition:
+    transform 230ms var(--gp-ease-out),
+    opacity 150ms ease;
+}
+
+html[data-theme="marx"] .gp-sidebar-glider {
+  background: #c93b42;
+  box-shadow: 0 3px 10px -2px rgba(201, 59, 66, 0.34);
+}
+
+.gp-sidebar-glider.is-ready {
+  opacity: 1;
+}
+
+.ui-settings-nav.has-glider button[data-category] {
+  position: relative;
+  z-index: 1;
+}
+
+.ui-settings-nav.has-glider button[data-category][aria-current="true"],
+.ui-settings-nav.has-glider button[data-category].active {
+  background: transparent !important;
+}
+
+/* ---------- 2. Universal Tactile Press & Fine-Pointer Hover ---------- */
+.btn,
+.nav-tab,
+.opt-btn,
+.allin-toggle-btn,
+.ui-chip,
+.item-slot,
+.more-btn,
+.ui-settings-nav button[data-category],
+.gameplay-tab-btn,
+.archive-tab-btn,
+.ai-session-item {
+  transition:
+    transform var(--gp-dur-press) var(--gp-ease-out),
+    background-color var(--gp-dur-micro) ease,
+    border-color var(--gp-dur-micro) ease,
+    color var(--gp-dur-micro) ease,
+    opacity var(--gp-dur-micro) ease;
+}
+
+.btn:active:not(:disabled),
+.nav-tab:active,
+.opt-btn:active:not(:disabled),
+.allin-toggle-btn:active:not(:disabled),
+.more-btn:active,
+.ui-settings-nav button[data-category]:active,
+.gameplay-tab-btn:active,
+.archive-tab-btn:active,
+.item-slot:active {
+  transform: scale(0.965);
+}
+
+/* Tactile card lift strictly gated for fine pointers (no stuck touch hover) */
+@media (hover: hover) and (pointer: fine) {
+  .group-row-card.battle-card,
+  .ui-archive-card,
+  .gameplay-item-card,
+  .gameplay-event-card,
+  .gameplay-mode-card,
+  .ach-card,
+  .grand-honor-card,
+  .history-entry-card,
+  .gp-home-card {
+    transition:
+      transform 200ms var(--gp-ease-out),
+      border-color 180ms ease,
+      background-color 180ms ease;
+  }
+
+  .group-row-card.battle-card:hover {
+    transform: translateY(-2px);
+  }
+
+  .ui-archive-card:hover,
+  .gameplay-item-card:hover,
+  .gameplay-event-card:hover,
+  .gameplay-mode-card:hover,
+  .grand-honor-card:hover,
+  .gp-home-card:hover {
+    transform: translateY(-2.5px);
+  }
+
+  .ach-card:not(.is-locked):hover {
+    transform: translateY(-2px);
+  }
+
+  .nav-tab:not(.active):hover {
+    transform: translateY(-1px);
+  }
+
+  .item-slot:not(.empty):hover {
+    transform: translateY(-2px) scale(1.06);
+  }
+}
+
+/* ---------- 3. Living Micro-Feedback on Interactive Controls ---------- */
+.opt-btn.active {
+  animation: gpMicroPop 220ms var(--gp-ease-spring-soft) both;
+}
+
+.allin-toggle-btn.active {
+  animation: gpMicroPop 240ms var(--gp-ease-spring-soft) both;
+}
+
+@keyframes gpMicroPop {
+  0% {
+    transform: scale(0.92);
+  }
+  60% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* Score capsule change pulse (triggered by MotionOrchestrator) */
+.score-capsule.gp-score-bump {
+  animation: gpScoreBump 320ms var(--gp-ease-spring-soft) both;
+}
+
+@keyframes gpScoreBump {
+  0% {
+    transform: scale(0.94);
+  }
+  45% {
+    transform: scale(1.1);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* Origin-aware dock popovers & floating menus (rise from trigger edge) */
+.ui-dock-menu[open] > .ui-dock-popover,
+.ui-dock-menu[open] > .dock-menu-panel,
+.item-draw-popover.is-open,
+.dock-humor-tip.show {
+  transform-origin: bottom center;
+  animation: gpPopoverRise 190ms var(--gp-ease-out) both;
+}
+
+@keyframes gpPopoverRise {
+  from {
+    opacity: 0;
+    transform: translateY(7px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* AI chat message bubbles: origin-aware side entrance */
+.ai-msg-row.is-user {
+  transform-origin: bottom right;
+  animation: gpChatBubbleUser 220ms var(--gp-ease-out) both;
+}
+
+.ai-msg-row.is-assistant {
+  transform-origin: bottom left;
+  animation: gpChatBubbleAssistant 240ms var(--gp-ease-out) both;
+}
+
+@keyframes gpChatBubbleUser {
+  from {
+    opacity: 0;
+    transform: translate3d(8px, 6px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes gpChatBubbleAssistant {
+  from {
+    opacity: 0;
+    transform: translate3d(-8px, 6px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+/* Smooth focus ring pulse for inputs & selects */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+select,
+textarea {
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    transform 150ms var(--gp-ease-out);
+}
+
+/* Switch thumb springiness */
+.ui-switch-track::after,
+.switch-slider::before {
+  transition:
+    transform 210ms var(--gp-ease-spring-soft),
+    background-color 160ms ease;
+}
+
+/* ---------- 4. Motion Tier & Reduced Motion Compliance ---------- */
+body[data-motion="simple"] .gp-sliding-glider,
+body[data-motion="simple"] .gp-sidebar-glider {
+  transition-duration: 140ms;
+}
+
+body[data-motion="simple"] .opt-btn.active,
+body[data-motion="simple"] .allin-toggle-btn.active,
+body[data-motion="simple"] .score-capsule.gp-score-bump {
+  animation-duration: 130ms;
+}
+
+body[data-motion="off"] *,
+body[data-motion="off"] *::before,
+body[data-motion="off"] *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gp-sliding-glider,
+  .gp-sidebar-glider {
+    transition: opacity 120ms ease !important;
+  }
+
+  .opt-btn.active,
+  .allin-toggle-btn.active,
+  .score-capsule.gp-score-bump,
+  .ui-dock-menu[open] > .ui-dock-popover,
+  .ai-msg-row.is-user,
+  .ai-msg-row.is-assistant {
+    animation: gpFadeOnly 140ms ease both !important;
+  }
+
+  .group-row-card.battle-card:hover,
+  .ui-archive-card:hover,
+  .gameplay-item-card:hover,
+  .gameplay-event-card:hover,
+  .gameplay-mode-card:hover,
+  .ach-card:hover,
+  .grand-honor-card:hover,
+  .gp-home-card:hover {
+    transform: none !important;
+  }
+}
+
+@keyframes gpFadeOnly {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+</style>
 <style>/* Animal Island group color palette picker inside the group detail surface. */
 .group-color-field {
   display: flex;
@@ -70578,6 +70915,42 @@ const GodPowerComponentCatalog = {
       ]
     },
     {
+      "name": "gpChatBubbleAssistant",
+      "sources": [
+        "src/styles/ui/silky-motion.css"
+      ]
+    },
+    {
+      "name": "gpChatBubbleUser",
+      "sources": [
+        "src/styles/ui/silky-motion.css"
+      ]
+    },
+    {
+      "name": "gpFadeOnly",
+      "sources": [
+        "src/styles/ui/silky-motion.css"
+      ]
+    },
+    {
+      "name": "gpMicroPop",
+      "sources": [
+        "src/styles/ui/silky-motion.css"
+      ]
+    },
+    {
+      "name": "gpPopoverRise",
+      "sources": [
+        "src/styles/ui/silky-motion.css"
+      ]
+    },
+    {
+      "name": "gpScoreBump",
+      "sources": [
+        "src/styles/ui/silky-motion.css"
+      ]
+    },
+    {
       "name": "grandChampionRise",
       "sources": [
         "src/styles/feedback/grand-settlement.css"
@@ -70996,6 +71369,7 @@ const GodPowerComponentCatalog = {
     {
       "name": "ach-card",
       "sources": [
+        "src/styles/ui/silky-motion.css",
         "src/styles/classroom/gameplay-page.css"
       ]
     },
@@ -71207,6 +71581,7 @@ const GodPowerComponentCatalog = {
         "src/styles/dialogs/theme-confirmation.css",
         "src/styles/feedback/lesson-honor.css",
         "src/styles/feedback/grand-settlement.css",
+        "src/styles/ui/silky-motion.css",
         "src/styles/classroom/student-picker-hand.css",
         "src/styles/items/inventory-and-roulette.css",
         "src/styles/settings/tabs-and-confirmation.css",
@@ -71307,6 +71682,12 @@ const GodPowerComponentCatalog = {
       ]
     },
     {
+      "name": "ai-msg-row",
+      "sources": [
+        "src/styles/ui/silky-motion.css"
+      ]
+    },
+    {
       "name": "ai-page-shell",
       "sources": [
         "src/styles/classroom/ai-chat.css"
@@ -71328,6 +71709,12 @@ const GodPowerComponentCatalog = {
       "name": "ai-session",
       "sources": [
         "src/styles/classroom/ai-chat.css"
+      ]
+    },
+    {
+      "name": "ai-session-item",
+      "sources": [
+        "src/styles/ui/silky-motion.css"
       ]
     },
     {
@@ -71375,6 +71762,7 @@ const GodPowerComponentCatalog = {
         "src/styles/battle/group-cards.css",
         "src/styles/battle/score-and-state.css",
         "src/styles/battle/round-item-locks.css",
+        "src/styles/ui/silky-motion.css",
         "src/styles/items/catalog-and-card-compat.css"
       ]
     },
@@ -71480,6 +71868,12 @@ const GodPowerComponentCatalog = {
       "name": "archive-stats-head",
       "sources": [
         "src/styles/components/application-surfaces.css"
+      ]
+    },
+    {
+      "name": "archive-tab-btn",
+      "sources": [
+        "src/styles/ui/silky-motion.css"
       ]
     },
     {
@@ -71633,6 +72027,7 @@ const GodPowerComponentCatalog = {
       "name": "battle-card",
       "sources": [
         "src/styles/components/application-surfaces.css",
+        "src/styles/ui/silky-motion.css",
         "src/styles/items/catalog-and-management.css",
         "src/styles/items/catalog-and-card-compat.css",
         "src/styles/items/draw-flow.css"
@@ -71871,6 +72266,7 @@ const GodPowerComponentCatalog = {
         "src/styles/home/welcome.css",
         "src/styles/dialogs/score-and-member-search.css",
         "src/styles/feedback/classroom-effects.css",
+        "src/styles/ui/silky-motion.css",
         "src/styles/classroom/gameplay-page.css",
         "src/styles/classroom/ai-chat.css",
         "src/styles/items/inventory-and-roulette.css",
@@ -72560,7 +72956,8 @@ const GodPowerComponentCatalog = {
     {
       "name": "dock-humor-tip",
       "sources": [
-        "src/styles/shell/dock-tooltips.css"
+        "src/styles/shell/dock-tooltips.css",
+        "src/styles/ui/silky-motion.css"
       ]
     },
     {
@@ -72597,6 +72994,12 @@ const GodPowerComponentCatalog = {
       "name": "dock-left",
       "sources": [
         "src/styles/shell/dock-and-buttons.css"
+      ]
+    },
+    {
+      "name": "dock-menu-panel",
+      "sources": [
+        "src/styles/ui/silky-motion.css"
       ]
     },
     {
@@ -72695,6 +73098,7 @@ const GodPowerComponentCatalog = {
         "src/styles/components/application-surfaces.css",
         "src/styles/shell/navigation-and-welcome.css",
         "src/styles/battle/group-cards.css",
+        "src/styles/ui/silky-motion.css",
         "src/styles/items/inventory-and-roulette.css"
       ]
     },
@@ -73048,6 +73452,18 @@ const GodPowerComponentCatalog = {
       ]
     },
     {
+      "name": "gameplay-event-card",
+      "sources": [
+        "src/styles/ui/silky-motion.css"
+      ]
+    },
+    {
+      "name": "gameplay-item-card",
+      "sources": [
+        "src/styles/ui/silky-motion.css"
+      ]
+    },
+    {
       "name": "gameplay-item-category-chip",
       "sources": [
         "src/styles/classroom/gameplay-page.css"
@@ -73204,6 +73620,12 @@ const GodPowerComponentCatalog = {
       ]
     },
     {
+      "name": "gameplay-mode-card",
+      "sources": [
+        "src/styles/ui/silky-motion.css"
+      ]
+    },
+    {
       "name": "gameplay-overview",
       "sources": [
         "src/styles/components/desktop-shell.css",
@@ -73234,6 +73656,12 @@ const GodPowerComponentCatalog = {
       "name": "gameplay-section-heading",
       "sources": [
         "src/styles/items/encyclopedia-layout.css"
+      ]
+    },
+    {
+      "name": "gameplay-tab-btn",
+      "sources": [
+        "src/styles/ui/silky-motion.css"
       ]
     },
     {
@@ -73510,6 +73938,12 @@ const GodPowerComponentCatalog = {
       "sources": [
         "src/styles/components/application-surfaces.css",
         "src/styles/home/welcome.css"
+      ]
+    },
+    {
+      "name": "gp-home-card",
+      "sources": [
+        "src/styles/ui/silky-motion.css"
       ]
     },
     {
@@ -73832,6 +74266,12 @@ const GodPowerComponentCatalog = {
       ]
     },
     {
+      "name": "gp-score-bump",
+      "sources": [
+        "src/styles/ui/silky-motion.css"
+      ]
+    },
+    {
       "name": "gp-second",
       "sources": [
         "src/styles/home/welcome.css"
@@ -73865,6 +74305,12 @@ const GodPowerComponentCatalog = {
       ]
     },
     {
+      "name": "gp-sidebar-glider",
+      "sources": [
+        "src/styles/ui/silky-motion.css"
+      ]
+    },
+    {
       "name": "gp-slider",
       "sources": [
         "src/styles/home/welcome.css"
@@ -73886,6 +74332,12 @@ const GodPowerComponentCatalog = {
       "name": "gp-slider-knob",
       "sources": [
         "src/styles/home/welcome.css"
+      ]
+    },
+    {
+      "name": "gp-sliding-glider",
+      "sources": [
+        "src/styles/ui/silky-motion.css"
       ]
     },
     {
@@ -74091,7 +74543,8 @@ const GodPowerComponentCatalog = {
     {
       "name": "grand-honor-card",
       "sources": [
-        "src/styles/feedback/grand-settlement.css"
+        "src/styles/feedback/grand-settlement.css",
+        "src/styles/ui/silky-motion.css"
       ]
     },
     {
@@ -74425,6 +74878,7 @@ const GodPowerComponentCatalog = {
         "src/styles/battle/score-and-state.css",
         "src/styles/battle/round-item-locks.css",
         "src/styles/classroom/group-passport.css",
+        "src/styles/ui/silky-motion.css",
         "src/styles/items/inventory-and-roulette.css",
         "src/styles/items/roulette-result-and-flowers.css",
         "src/styles/items/catalog-and-management.css",
@@ -74652,6 +75106,12 @@ const GodPowerComponentCatalog = {
       ]
     },
     {
+      "name": "has-glider",
+      "sources": [
+        "src/styles/ui/silky-motion.css"
+      ]
+    },
+    {
       "name": "header-banner",
       "sources": [
         "src/styles/base/reset-and-header.css",
@@ -74722,6 +75182,12 @@ const GodPowerComponentCatalog = {
       "name": "hist-node",
       "sources": [
         "src/styles/shell/navigation-and-welcome.css"
+      ]
+    },
+    {
+      "name": "history-entry-card",
+      "sources": [
+        "src/styles/ui/silky-motion.css"
       ]
     },
     {
@@ -75291,6 +75757,12 @@ const GodPowerComponentCatalog = {
       ]
     },
     {
+      "name": "is-assistant",
+      "sources": [
+        "src/styles/ui/silky-motion.css"
+      ]
+    },
+    {
       "name": "is-blooper-masked",
       "sources": [
         "src/styles/classroom/gameplay-page.css"
@@ -75330,6 +75802,7 @@ const GodPowerComponentCatalog = {
     {
       "name": "is-locked",
       "sources": [
+        "src/styles/ui/silky-motion.css",
         "src/styles/classroom/gameplay-page.css"
       ]
     },
@@ -75355,6 +75828,12 @@ const GodPowerComponentCatalog = {
       "name": "is-next",
       "sources": [
         "src/styles/shell/dock-and-buttons.css"
+      ]
+    },
+    {
+      "name": "is-open",
+      "sources": [
+        "src/styles/ui/silky-motion.css"
       ]
     },
     {
@@ -75384,7 +75863,8 @@ const GodPowerComponentCatalog = {
     {
       "name": "is-ready",
       "sources": [
-        "src/styles/shell/dock-and-buttons.css"
+        "src/styles/shell/dock-and-buttons.css",
+        "src/styles/ui/silky-motion.css"
       ]
     },
     {
@@ -75416,6 +75896,12 @@ const GodPowerComponentCatalog = {
       "name": "is-unlocked",
       "sources": [
         "src/styles/classroom/gameplay-page.css"
+      ]
+    },
+    {
+      "name": "is-user",
+      "sources": [
+        "src/styles/ui/silky-motion.css"
       ]
     },
     {
@@ -75536,6 +76022,12 @@ const GodPowerComponentCatalog = {
       "name": "item-draw-cinematic",
       "sources": [
         "src/styles/feedback/item-score-cinematics.css"
+      ]
+    },
+    {
+      "name": "item-draw-popover",
+      "sources": [
+        "src/styles/ui/silky-motion.css"
       ]
     },
     {
@@ -75790,6 +76282,7 @@ const GodPowerComponentCatalog = {
         "src/styles/battle/group-cards.css",
         "src/styles/battle/score-and-state.css",
         "src/styles/battle/round-item-locks.css",
+        "src/styles/ui/silky-motion.css",
         "src/styles/items/inventory-and-roulette.css",
         "src/styles/items/catalog-and-management.css",
         "src/styles/items/queue-and-image-constraints.css",
@@ -76378,6 +76871,7 @@ const GodPowerComponentCatalog = {
         "src/styles/components/application-surfaces.css",
         "src/styles/battle/group-cards.css",
         "src/styles/battle/score-and-state.css",
+        "src/styles/ui/silky-motion.css",
         "src/styles/items/catalog-and-card-compat.css"
       ]
     },
@@ -76385,13 +76879,15 @@ const GodPowerComponentCatalog = {
       "name": "nav-tab",
       "sources": [
         "src/styles/components/unified-primitives.css",
-        "src/styles/shell/navigation-and-welcome.css"
+        "src/styles/shell/navigation-and-welcome.css",
+        "src/styles/ui/silky-motion.css"
       ]
     },
     {
       "name": "nav-tabs",
       "sources": [
-        "src/styles/shell/navigation-and-welcome.css"
+        "src/styles/shell/navigation-and-welcome.css",
+        "src/styles/ui/silky-motion.css"
       ]
     },
     {
@@ -76420,6 +76916,7 @@ const GodPowerComponentCatalog = {
         "src/styles/components/application-surfaces.css",
         "src/styles/battle/group-cards.css",
         "src/styles/battle/score-and-state.css",
+        "src/styles/ui/silky-motion.css",
         "src/styles/items/catalog-and-card-compat.css"
       ]
     },
@@ -77480,7 +77977,8 @@ const GodPowerComponentCatalog = {
     {
       "name": "score-capsule",
       "sources": [
-        "src/styles/components/application-surfaces.css"
+        "src/styles/components/application-surfaces.css",
+        "src/styles/ui/silky-motion.css"
       ]
     },
     {
@@ -77778,7 +78276,8 @@ const GodPowerComponentCatalog = {
         "src/styles/components/desktop-shell.css",
         "src/styles/shell/dock-tooltips.css",
         "src/styles/battle/group-cards.css",
-        "src/styles/dialogs/settlement-and-core.css"
+        "src/styles/dialogs/settlement-and-core.css",
+        "src/styles/ui/silky-motion.css"
       ]
     },
     {
@@ -77953,6 +78452,12 @@ const GodPowerComponentCatalog = {
       ]
     },
     {
+      "name": "switch-slider",
+      "sources": [
+        "src/styles/ui/silky-motion.css"
+      ]
+    },
+    {
       "name": "theme-dialog",
       "sources": [
         "src/styles/components/application-surfaces.css",
@@ -78115,7 +78620,8 @@ const GodPowerComponentCatalog = {
     {
       "name": "ui-archive-card",
       "sources": [
-        "src/styles/components/application-surfaces.css"
+        "src/styles/components/application-surfaces.css",
+        "src/styles/ui/silky-motion.css"
       ]
     },
     {
@@ -78169,6 +78675,7 @@ const GodPowerComponentCatalog = {
         "src/styles/components/desktop-shell.css",
         "src/styles/components/application-surfaces.css",
         "src/styles/home/welcome.css",
+        "src/styles/ui/silky-motion.css",
         "src/styles/classroom/gameplay-page.css"
       ]
     },
@@ -78229,7 +78736,8 @@ const GodPowerComponentCatalog = {
       "name": "ui-dock-menu",
       "sources": [
         "src/styles/components/desktop-shell.css",
-        "src/styles/components/application-surfaces.css"
+        "src/styles/components/application-surfaces.css",
+        "src/styles/ui/silky-motion.css"
       ]
     },
     {
@@ -78237,6 +78745,12 @@ const GodPowerComponentCatalog = {
       "sources": [
         "src/styles/components/desktop-shell.css",
         "src/styles/components/application-surfaces.css"
+      ]
+    },
+    {
+      "name": "ui-dock-popover",
+      "sources": [
+        "src/styles/ui/silky-motion.css"
       ]
     },
     {
@@ -78480,6 +78994,7 @@ const GodPowerComponentCatalog = {
       "sources": [
         "src/styles/components/unified-primitives.css",
         "src/styles/components/desktop-shell.css",
+        "src/styles/ui/silky-motion.css",
         "src/styles/settings/tabs-and-confirmation.css"
       ]
     },
@@ -78641,6 +79156,12 @@ const GodPowerComponentCatalog = {
       "sources": [
         "src/styles/components/desktop-shell.css",
         "src/styles/home/welcome.css"
+      ]
+    },
+    {
+      "name": "ui-switch-track",
+      "sources": [
+        "src/styles/ui/silky-motion.css"
       ]
     },
     {
@@ -79720,6 +80241,54 @@ const GodPowerComponentCatalog = {
       "sources": [
         "src/styles/items/inventory-and-roulette.css",
         "src/styles/items/roulette-result-and-flowers.css"
+      ]
+    },
+    {
+      "name": "--gp-dur-micro",
+      "sources": [
+        "src/styles/ui/silky-motion.css"
+      ]
+    },
+    {
+      "name": "--gp-dur-press",
+      "sources": [
+        "src/styles/ui/silky-motion.css"
+      ]
+    },
+    {
+      "name": "--gp-dur-stage",
+      "sources": [
+        "src/styles/ui/silky-motion.css"
+      ]
+    },
+    {
+      "name": "--gp-dur-ui",
+      "sources": [
+        "src/styles/ui/silky-motion.css"
+      ]
+    },
+    {
+      "name": "--gp-ease-drawer",
+      "sources": [
+        "src/styles/ui/silky-motion.css"
+      ]
+    },
+    {
+      "name": "--gp-ease-in-out",
+      "sources": [
+        "src/styles/ui/silky-motion.css"
+      ]
+    },
+    {
+      "name": "--gp-ease-out",
+      "sources": [
+        "src/styles/ui/silky-motion.css"
+      ]
+    },
+    {
+      "name": "--gp-ease-spring-soft",
+      "sources": [
+        "src/styles/ui/silky-motion.css"
       ]
     },
     {
@@ -90541,6 +91110,7 @@ const DesktopUI = (() => {
     if (name === "welcome") renderWelcome();
     if (name === "archives") globalThis.AchievementArchiveUI?.flush?.();
     if (name === "settings") selectSettings(activeSettings, true);
+    globalThis.MotionOrchestrator?.onViewChange?.(name);
   }
   function renderWelcome() {
     if (!ready) return;
@@ -91680,6 +92250,9 @@ const DesktopUI = (() => {
     if (settingsView) settingsView.scrollTop = 0;
     const body = $(".ui-settings-body");
     if (body) body.scrollTop = 0;
+    globalThis.MotionOrchestrator?.onSettingsCategoryChange?.(activeSettings, {
+      silent: Boolean(entering),
+    });
     // Category entry owns refresh; compatibility navigation delegates here once.
     if (activeSettings === "sound") {
       renderBgmSlotList();
@@ -93618,7 +94191,7 @@ window.addEventListener("DOMContentLoaded", DesktopUI.init, { once: true });
             </div>
             <div>
               <div class="grand-champion-name">${esc(topOne.name)}</div>
-              <div class="grand-champion-score">${esc(topOne.score)} 分</div>
+              <div class="grand-champion-score" id="grandChampionScoreNum">0 分</div>
             </div>
           </div>
           ${
@@ -93636,6 +94209,17 @@ window.addEventListener("DOMContentLoaded", DesktopUI.init, { once: true });
               : ""
           }
         `;
+        const scoreEl = document.getElementById("grandChampionScoreNum");
+        if (scoreEl) {
+          if (typeof MotionOrchestrator !== "undefined" && MotionOrchestrator.rollNumber) {
+            MotionOrchestrator.rollNumber(scoreEl, Number(topOne.score) || 0, {
+              suffix: " 分",
+              duration: 520,
+            });
+          } else {
+            scoreEl.textContent = `${topOne.score} 分`;
+          }
+        }
       } else {
         hero.innerHTML = `<div class="grand-champion-name">暂无小组数据</div>`;
       }
@@ -94780,6 +95364,471 @@ window.addEventListener("DOMContentLoaded", DesktopUI.init, { once: true });
 
   root.BattleQuickFlow = Object.freeze({
     quickScore,
+  });
+})(typeof globalThis !== "undefined" ? globalThis : window);
+</script>
+<script>/* Animal Island Motion Orchestrator
+   Coordinates shared sliding tab gliders, directional view choreography,
+   non-uniform shrinking-gap waves (total <= 280ms), smooth numeric KPI roll,
+   and interruptible score-capsule feedback. Zero layout animation. */
+(function installMotionOrchestrator(root) {
+  "use strict";
+
+  const VIEW_ORDER = Object.freeze([
+    "welcome",
+    "battle",
+    "gameplay",
+    "history",
+    "archives",
+    "ai",
+    "settings",
+  ]);
+
+  // Organic shrinking-gap stagger offsets (choreograph skill: never uniform metronome)
+  const WAVE_DELAYS = Object.freeze([0, 26, 48, 66, 82, 96, 108, 118]);
+
+  const activeAnimations = new Set();
+  let lastViewName = "welcome";
+  let navGliderEl = null;
+  let sidebarGliderEl = null;
+  let scoreObserver = null;
+  let installed = false;
+
+  function motionTier() {
+    const prefs =
+      typeof DesktopUI !== "undefined" && DesktopUI.getPreferences
+        ? DesktopUI.getPreferences()
+        : { motion: "full", pageMotion: true, systemMotion: true, speed: 1 };
+    if (prefs.motion === "off" || prefs.pageMotion === false) return "off";
+    if (
+      prefs.systemMotion &&
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return "reduced";
+    }
+    return prefs.motion === "simple" ? "simple" : "full";
+  }
+
+  function speedFactor() {
+    const prefs =
+      typeof DesktopUI !== "undefined" && DesktopUI.getPreferences
+        ? DesktopUI.getPreferences()
+        : null;
+    const sp = Number(prefs?.speed);
+    return Number.isFinite(sp) && sp > 0.25 ? sp : 1;
+  }
+
+  function cancelTracked() {
+    for (const anim of activeAnimations) {
+      try {
+        anim.cancel();
+      } catch (_) {}
+    }
+    activeAnimations.clear();
+  }
+
+  function trackAnimate(el, frames, opts) {
+    if (!el || typeof el.animate !== "function") return null;
+    try {
+      const anim = el.animate(frames, opts);
+      activeAnimations.add(anim);
+      const clean = () => activeAnimations.delete(anim);
+      anim.finished.then(clean, clean);
+      return anim;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // ---------- 1. Shared Sliding Glider for Top Navigation ----------
+  function ensureNavGlider() {
+    const container = document.querySelector(".nav-tabs");
+    if (!container) return null;
+    if (!navGliderEl || !navGliderEl.isConnected) {
+      navGliderEl = document.createElement("span");
+      navGliderEl.className = "gp-sliding-glider";
+      navGliderEl.setAttribute("aria-hidden", "true");
+      container.prepend(navGliderEl);
+      container.classList.add("has-glider");
+    }
+    return { container, glider: navGliderEl };
+  }
+
+  function syncNavGlider({ immediate = false } = {}) {
+    const found = ensureNavGlider();
+    if (!found) return;
+    const { container, glider } = found;
+    const activeTab = container.querySelector(".nav-tab.active");
+    if (!activeTab) {
+      glider.classList.remove("is-ready");
+      return;
+    }
+    const cRect = container.getBoundingClientRect();
+    const tRect = activeTab.getBoundingClientRect();
+    if (tRect.width < 2 || tRect.height < 2) return;
+    const x = tRect.left - cRect.left - container.clientLeft + container.scrollLeft;
+    const y = tRect.top - cRect.top - container.clientTop + container.scrollTop;
+    const tier = motionTier();
+    if (immediate || tier === "off" || tier === "reduced") {
+      glider.style.transition = "none";
+      glider.style.width = `${tRect.width}px`;
+      glider.style.height = `${tRect.height}px`;
+      glider.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+      glider.classList.add("is-ready");
+      void glider.offsetWidth;
+      glider.style.removeProperty("transition");
+      return;
+    }
+    glider.style.width = `${tRect.width}px`;
+    glider.style.height = `${tRect.height}px`;
+    glider.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+    glider.classList.add("is-ready");
+  }
+
+  // ---------- 2. Shared Sliding Glider for Settings Sidebar ----------
+  function ensureSidebarGlider() {
+    const nav = document.querySelector(".ui-settings-nav");
+    if (!nav) return null;
+    if (!sidebarGliderEl || !sidebarGliderEl.isConnected) {
+      sidebarGliderEl = document.createElement("span");
+      sidebarGliderEl.className = "gp-sidebar-glider";
+      sidebarGliderEl.setAttribute("aria-hidden", "true");
+      nav.prepend(sidebarGliderEl);
+      nav.classList.add("has-glider");
+    }
+    return { nav, glider: sidebarGliderEl };
+  }
+
+  function syncSidebarGlider({ immediate = false } = {}) {
+    const found = ensureSidebarGlider();
+    if (!found) return;
+    const { nav, glider } = found;
+    const activeBtn =
+      nav.querySelector('button[data-category][aria-current="true"]') ||
+      nav.querySelector("button[data-category].active");
+    if (!activeBtn || activeBtn.hidden) {
+      glider.classList.remove("is-ready");
+      return;
+    }
+    const nRect = nav.getBoundingClientRect();
+    const bRect = activeBtn.getBoundingClientRect();
+    if (bRect.width < 2 || bRect.height < 2) return;
+    const x = bRect.left - nRect.left - nav.clientLeft + nav.scrollLeft;
+    const y = bRect.top - nRect.top - nav.clientTop + nav.scrollTop;
+    const tier = motionTier();
+    if (immediate || tier === "off" || tier === "reduced") {
+      glider.style.transition = "none";
+      glider.style.width = `${bRect.width}px`;
+      glider.style.height = `${bRect.height}px`;
+      glider.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+      glider.classList.add("is-ready");
+      void glider.offsetWidth;
+      glider.style.removeProperty("transition");
+      return;
+    }
+    glider.style.width = `${bRect.width}px`;
+    glider.style.height = `${bRect.height}px`;
+    glider.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+    glider.classList.add("is-ready");
+  }
+
+  // ---------- 3. Directional View Swap & Organic Wave Choreography ----------
+  function collectWaveTargets(viewName, viewEl) {
+    if (!viewEl) return { lead: null, items: [] };
+    switch (viewName) {
+      case "welcome":
+        return {
+          lead: null,
+          items: [...viewEl.querySelectorAll(".gp-home-card, .home-card")].slice(0, 8),
+        };
+      case "battle":
+        return {
+          lead: viewEl.querySelector(".lesson-banner, .random-event-strip"),
+          items: [...viewEl.querySelectorAll("#groupList .group-row-card")].slice(0, 8),
+        };
+      case "gameplay":
+        return {
+          lead: viewEl.querySelector(".gp-page-header"),
+          items: [
+            ...viewEl.querySelectorAll(
+              ".gameplay-section:not([hidden]) .gameplay-step-card, .gameplay-section:not([hidden]) .gameplay-item-card, .gameplay-section:not([hidden]) .gameplay-event-card, .gameplay-section:not([hidden]) .gameplay-mode-card",
+            ),
+          ].slice(0, 8),
+        };
+      case "history":
+        return {
+          lead: viewEl.querySelector(".gp-page-header"),
+          items: [...viewEl.querySelectorAll("#historyListView > *")].slice(0, 8),
+        };
+      case "archives":
+        return {
+          lead: viewEl.querySelector(".gp-page-header"),
+          items: [
+            ...viewEl.querySelectorAll(
+              "#archiveClassStats .ui-panel, .ui-archive-card, .ach-card",
+            ),
+          ].slice(0, 8),
+        };
+      case "ai":
+        return {
+          lead: viewEl.querySelector(".ai-page-header, .gp-page-header"),
+          items: [...viewEl.querySelectorAll(".ai-sidebar, .ai-chat-main")].slice(0, 4),
+        };
+      case "settings":
+        return {
+          lead: viewEl.querySelector(".ui-settings-category:not([hidden]) .ui-settings-title"),
+          items: [
+            ...viewEl.querySelectorAll(
+              ".ui-settings-category:not([hidden]) .ui-settings-group, .ui-settings-category:not([hidden]) .ui-settings-disclosure",
+            ),
+          ].slice(0, 6),
+        };
+      default:
+        return { lead: null, items: [] };
+    }
+  }
+
+  function animateWave(items, { dx = 0, dy = 10, duration = 230 } = {}) {
+    const tier = motionTier();
+    if (tier === "off" || !items.length) return;
+    const sp = speedFactor();
+    const dur = Math.round((tier === "simple" ? duration * 0.68 : duration) / sp);
+    const easing = "cubic-bezier(0.23, 1, 0.32, 1)";
+    items.forEach((el, idx) => {
+      if (!el || el.hidden) return;
+      const delay =
+        tier === "reduced"
+          ? 0
+          : Math.round(
+              (WAVE_DELAYS[Math.min(idx, WAVE_DELAYS.length - 1)] || 0) / sp,
+            );
+      const frames =
+        tier === "reduced"
+          ? [{ opacity: 0 }, { opacity: 1 }]
+          : [
+              {
+                opacity: 0,
+                transform: `translate3d(${dx}px, ${dy}px, 0) scale(0.985)`,
+              },
+              {
+                opacity: 1,
+                transform: "translate3d(0, 0, 0) scale(1)",
+              },
+            ];
+      trackAnimate(el, frames, {
+        duration: dur,
+        delay,
+        easing,
+        fill: "backwards",
+      });
+    });
+  }
+
+  function onViewChange(viewName) {
+    const prevIdx = VIEW_ORDER.indexOf(lastViewName);
+    const nextIdx = VIEW_ORDER.indexOf(viewName);
+    const dir = prevIdx >= 0 && nextIdx >= 0 && nextIdx < prevIdx ? -1 : 1;
+    lastViewName = viewName;
+
+    requestAnimationFrame(() => {
+      syncNavGlider();
+      if (viewName === "settings") syncSidebarGlider({ immediate: true });
+    });
+
+    const tier = motionTier();
+    if (tier === "off") return;
+    cancelTracked();
+
+    const viewEl = document.getElementById("view-" + viewName);
+    if (!viewEl) return;
+
+    const sp = speedFactor();
+    const { lead, items } = collectWaveTargets(viewName, viewEl);
+
+    // One entrance per container: lead glides subtly with reading direction,
+    // support items follow in a brisk organic shrinking-gap wave (total <= 280ms).
+    if (lead) {
+      const leadFrames =
+        tier === "reduced"
+          ? [{ opacity: 0 }, { opacity: 1 }]
+          : [
+              {
+                opacity: 0,
+                transform: `translate3d(${dir * 12}px, 4px, 0)`,
+              },
+              { opacity: 1, transform: "translate3d(0, 0, 0)" },
+            ];
+      trackAnimate(lead, leadFrames, {
+        duration: Math.round((tier === "simple" ? 160 : 240) / sp),
+        easing: "cubic-bezier(0.23, 1, 0.32, 1)",
+        fill: "backwards",
+      });
+    }
+
+    if (items.length) {
+      animateWave(items, {
+        dx: dir * 8,
+        dy: 8,
+        duration: 230,
+      });
+    }
+
+    // Bottom media-player dock glides up softly when entering battle
+    if (viewName === "battle") {
+      const dock = document.querySelector(".bottom-dock");
+      if (dock && !dock.hidden) {
+        const dockFrames =
+          tier === "reduced"
+            ? [{ opacity: 0 }, { opacity: 1 }]
+            : [
+                { opacity: 0, transform: "translate3d(0, 14px, 0)" },
+                { opacity: 1, transform: "translate3d(0, 0, 0)" },
+              ];
+        trackAnimate(dock, dockFrames, {
+          duration: Math.round((tier === "simple" ? 150 : 250) / sp),
+          easing: "cubic-bezier(0.32, 0.72, 0, 1)",
+          fill: "backwards",
+        });
+      }
+    }
+  }
+
+  function onSettingsCategoryChange(categoryId, { silent = false } = {}) {
+    requestAnimationFrame(() => syncSidebarGlider({ immediate: silent }));
+    if (silent) return;
+    const tier = motionTier();
+    if (tier === "off") return;
+    const panel = document.querySelector(
+      `[data-category-panel="${categoryId}"]:not([hidden])`,
+    );
+    if (!panel) return;
+    const sp = speedFactor();
+    const frames =
+      tier === "reduced"
+        ? [{ opacity: 0 }, { opacity: 1 }]
+        : [
+            { opacity: 0, transform: "translate3d(0, 8px, 0)" },
+            { opacity: 1, transform: "translate3d(0, 0, 0)" },
+          ];
+    trackAnimate(panel, frames, {
+      duration: Math.round((tier === "simple" ? 130 : 200) / sp),
+      easing: "cubic-bezier(0.23, 1, 0.32, 1)",
+      fill: "backwards",
+    });
+  }
+
+  // ---------- 4. Score Capsule Tactile Bump on Live Value Change ----------
+  function installScoreBumpObserver() {
+    if (scoreObserver || typeof MutationObserver !== "function") return;
+    const grid = document.getElementById("groupList");
+    if (!grid) return;
+    scoreObserver = new MutationObserver((mutations) => {
+      if (motionTier() === "off") return;
+      for (const m of mutations) {
+        const target =
+          m.target?.nodeType === 3 ? m.target.parentElement : m.target;
+        const cap = target?.closest?.(".score-capsule");
+        if (!cap) continue;
+        cap.classList.remove("gp-score-bump");
+        void cap.offsetWidth;
+        cap.classList.add("gp-score-bump");
+      }
+    });
+    scoreObserver.observe(grid, {
+      subtree: true,
+      characterData: true,
+      childList: false,
+    });
+  }
+
+  // ---------- 5. Smooth Numeric Roll Helper for KPI / Ceremony Scores ----------
+  function rollNumber(el, targetValue, { suffix = "", duration = 420 } = {}) {
+    if (!el) return;
+    const end = Number(targetValue);
+    if (!Number.isFinite(end)) return;
+    const tier = motionTier();
+    if (tier === "off" || tier === "reduced" || typeof requestAnimationFrame !== "function") {
+      el.textContent = `${Math.round(end)}${suffix}`;
+      return;
+    }
+    const startVal = parseInt(String(el.textContent || "0").replace(/[^\d-]/g, ""), 10) || 0;
+    if (startVal === end) {
+      el.textContent = `${Math.round(end)}${suffix}`;
+      return;
+    }
+    const t0 = performance.now();
+    const dur = Math.round(duration / speedFactor());
+    const step = (now) => {
+      const p = Math.min(1, (now - t0) / Math.max(1, dur));
+      const ease = 1 - Math.pow(1 - p, 3);
+      const val = Math.round(startVal + (end - startVal) * ease);
+      el.textContent = `${val}${suffix}`;
+      if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  function install() {
+    if (installed || typeof document === "undefined") return;
+    installed = true;
+    const boot = () => {
+      syncNavGlider({ immediate: true });
+      installScoreBumpObserver();
+    };
+    requestAnimationFrame(boot);
+    setTimeout(boot, 260);
+
+    let resizeTimer = null;
+    window.addEventListener(
+      "resize",
+      () => {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => {
+          syncNavGlider({ immediate: true });
+          syncSidebarGlider({ immediate: true });
+        }, 80);
+      },
+      { passive: true },
+    );
+
+    // Sync gliders when theme or gameplay/archives sub-tabs switch
+    window.addEventListener("godpower:theme", () => {
+      requestAnimationFrame(() => {
+        syncNavGlider({ immediate: true });
+        syncSidebarGlider({ immediate: true });
+      });
+    });
+
+    document.addEventListener("click", (ev) => {
+      const gpTab = ev.target?.closest?.(".gameplay-tab-btn, .archive-tab-btn");
+      if (!gpTab) return;
+      requestAnimationFrame(() => {
+        const activeView = document.querySelector(".view.active");
+        if (!activeView) return;
+        const vName = activeView.id.replace(/^view-/, "");
+        const { items } = collectWaveTargets(vName, activeView);
+        if (items.length) animateWave(items, { dx: 0, dy: 8, duration: 200 });
+      });
+    });
+  }
+
+  if (typeof document !== "undefined") {
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", install, { once: true });
+    } else {
+      install();
+    }
+  }
+
+  root.MotionOrchestrator = Object.freeze({
+    onViewChange,
+    onSettingsCategoryChange,
+    syncNavGlider,
+    syncSidebarGlider,
+    animateWave,
+    rollNumber,
   });
 })(typeof globalThis !== "undefined" ? globalThis : window);
 </script>
